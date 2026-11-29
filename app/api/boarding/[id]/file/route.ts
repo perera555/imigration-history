@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import { streamBytes } from "@/lib/stream-bytes";
 import { isUuid } from "@/lib/data";
 import { canAccessProfile, getSession } from "@/lib/session";
 
@@ -17,7 +18,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/boarding/[id
 
   const download = new URL(request.url).searchParams.get("download") === "1";
   const name = (row.fileName ?? "boarding-pass").replace(/[^\w.\- ]+/g, "_");
-  return new Response(new Uint8Array(row.data), {
+  return new Response(streamBytes(row.data), {
     headers: {
       "Content-Type": row.mime,
       "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${name}"`,

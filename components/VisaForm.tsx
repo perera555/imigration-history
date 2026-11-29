@@ -2,8 +2,8 @@
 
 import { DateInput } from "./DateInput";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { readVisaDocument, readVisaPageText, saveVisa, type VisaSaveState } from "@/lib/visa-actions";
-import { fileToImages, ocrImages } from "@/lib/ocr";
+import { readVisaDocument, readVisaPageText, saveVisa, uploadVisaDocumentPart, type VisaSaveState } from "@/lib/visa-actions";
+import { fileToImages, ocrImages, pdfText } from "@/lib/ocr";
 import type { VisaDetails } from "@/lib/visa-reader";
 import type { Visa } from "@/lib/data";
 import { CountrySelect } from "./CountrySelect";
@@ -59,6 +59,9 @@ function stayBetween(from: string, to: string): number | null {
 }
 
 const OTHER = "__other__";
+/** Documents bigger than this are sent in parts after the visa is saved (the live server takes ~4.5 MB per request). */
+const BIG_DOC = 3.5 * 1024 * 1024;
+const DOC_PART = 3_400_000;
 const ppKey = (p: string | null | undefined) => (p ?? "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
 const samePassport = (a: string | null | undefined, b: string | null | undefined) => !!ppKey(a) && ppKey(a) === ppKey(b);
 
@@ -112,7 +115,31 @@ export function VisaForm({
 }) {
   const [state, action] = useActionState<VisaSaveState, FormData>(async (prev, fd) => {
     try {
-      return await saveVisa(profileId, visa?.id ?? null, prev, fd);
+      // A big document (over 3.5 MB, e.g. a scanned PDF) can't go in one request to the live server:
+      // save the visa first, then send the document in parts.
+      const doc = fd.get("document");
+      let big: File | null = null;
+      if (doc instanceof File && doc.size > BIG_DOC) {
+        if (doc.size > 50 * 1024 * 1024) return { error: "The document is too large (max 50 MB)." };
+        big = doc;
+        fd.delete("document");
+      }
+      const r = await saveVisa(profileId, visa?.id ?? null, prev, fd);
+      if (big && r?.ok && r.id) {
+        const total = Math.ceil(big.size / DOC_PART);
+        for (let i = 0; i < total; i++) {
+          setPageMsg(`Uploading the document… ${Math.round((i / total) * 100)}%`);
+          const part = new FormData();
+          part.append("part", big.slice(i * DOC_PART, (i + 1) * DOC_PART));
+          const u = await uploadVisaDocumentPart(r.id, { fileName: big.name, mime: big.type, size: big.size }, i, total, part).catch(() => ({ error: "the server didn't answer" }));
+          if (u.error) {
+            setPageMsg("");
+            return { error: `The visa is saved, but its document didn't upload (${u.error}). Open the visa with Update and choose the document again.` };
+          }
+        }
+        setPageMsg("");
+      }
+      return r;
     } catch {
       // The server didn't answer properly (restarting, asleep, network): keep the form and say so.
       return { error: "The server didn't answer. Nothing was lost — please press Save again." };
@@ -208,14 +235,28 @@ export function VisaForm({
     if (!file) return setReadMsg({ error: "Choose the visa document first." });
     setReadMsg({});
     startReading(async () => {
-      const fd = new FormData();
-      fd.append("document", file);
-      let result: Awaited<ReturnType<typeof readVisaDocument>>;
-      try {
-        result = await readVisaDocument(profileId, fd);
-      } catch {
-        // The server didn't answer properly: say so instead of breaking the page.
-        return setReadMsg({ error: "The server didn't answer while reading the document. Please press “↻ Read details again”." });
+      // Read in the browser first: a PDF's text is taken out here and only that text goes to the server,
+      // so a document of any size can be read (uploads over ~4.5 MB are refused by the live server).
+      let result: Awaited<ReturnType<typeof readVisaDocument>> = undefined;
+      if (file.type === "application/pdf") {
+        try {
+          setReadMsg({ ok: "Reading the PDF…" });
+          const text = await pdfText(file);
+          if (text.replace(/\s/g, "").length > 40) {
+            const fromText = await readVisaPageText(profileId, text);
+            if (fromText && Object.values(fromText).some((v) => v !== null)) {
+              result = { ok: true, details: fromText, note: "Details read from the PDF. Please check them before saving." };
+            }
+          }
+        } catch {
+          /* not readable as text: the scan is read below */
+        }
+      }
+      // Small files only: the server can also read them (e.g. with the optional AI reader).
+      if (!result && file.size <= 3.5 * 1024 * 1024) {
+        const fd = new FormData();
+        fd.append("document", file);
+        result = await readVisaDocument(profileId, fd).catch(() => undefined);
       }
       // A read "passport" that isn't one of yours is the visa number (some stickers print it in that place).
       const fixNumbers = (x: VisaDetails | null): VisaDetails | null =>

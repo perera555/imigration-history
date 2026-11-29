@@ -3,6 +3,14 @@
  * so the pages are turned into images and "read". Free; the reader (~10 MB) downloads on first use.
  */
 
+/** The text inside a PDF (empty for a scan), read in the browser — the file isn't uploaded. */
+export async function pdfText(file: File): Promise<string> {
+  const { getDocumentProxy, extractText } = await import("unpdf");
+  const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()));
+  const { text } = await extractText(pdf, { mergePages: true });
+  return String(text);
+}
+
 /** Pages of a PDF (or a photo) as images, max `maxPages`. */
 export async function fileToImages(file: File, maxPages = 10): Promise<Blob[]> {
   if (file.type.startsWith("image/")) return [file];

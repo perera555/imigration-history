@@ -1,4 +1,5 @@
 import { renderToBuffer } from "@react-pdf/renderer";
+import { streamBytes } from "@/lib/stream-bytes";
 import { getProfile, getTrips, getVisas, getBoardingPasses, getStays, boardingTrips } from "@/lib/data";
 import { canAccessProfile, getSession } from "@/lib/session";
 import { getDb } from "@/lib/db";
@@ -73,7 +74,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/profiles/[id
   );
 
   const fileName = `${only ? "Visas" : "Immigration-History"}-${profile.fullName.replace(/[^A-Za-z0-9]+/g, "-")}.pdf`;
-  return new Response(new Uint8Array(buffer), {
+  return new Response(streamBytes(buffer), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${fileName}"`,

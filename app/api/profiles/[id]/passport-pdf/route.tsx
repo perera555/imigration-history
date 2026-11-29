@@ -1,4 +1,5 @@
 import { Document, Image, Page, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { streamBytes } from "@/lib/stream-bytes";
 import { getDb } from "@/lib/db";
 import { getProfile, isUuid } from "@/lib/data";
 import { canAccessProfile, getSession } from "@/lib/session";
@@ -49,7 +50,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/profiles/[id
       ))}
     </Document>,
   );
-  return new Response(new Uint8Array(buffer), {
+  return new Response(streamBytes(buffer), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="Passport-${passport}-pages.pdf"`,

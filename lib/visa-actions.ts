@@ -254,6 +254,57 @@ export async function addVisaFromPhoto(profileId: string, countryCode: string, v
   return { ok: true };
 }
 
+const MAX_BIG_DOC = 50 * 1024 * 1024;
+const MAX_PART = 3_600_000;
+
+/**
+ * A big visa document (up to 50 MB), sent after the visa is saved in parts of ~3.5 MB — the live server
+ * takes about 4.5 MB per request. Part 0 starts it, later parts are added, and when the last part is in
+ * it becomes the visa's document. The owner of the record or an admin.
+ */
+export async function uploadVisaDocumentPart(
+  visaId: string,
+  meta: { fileName: string; mime: string; size: number },
+  index: number,
+  total: number,
+  form: FormData,
+): Promise<{ ok?: true; error?: string }> {
+  if (!isUuid(visaId)) return { error: "Unknown visa." };
+  const session = await requireAuth();
+  const sql = await getDb();
+  const [owner] = await sql<{ profileId: string }[]>`select profile_id from visas where id = ${visaId}`;
+  if (!owner || !canAccessProfile(session, owner.profileId)) return { error: "Unknown visa." };
+  const part = form.get("part");
+  if (!(part instanceof Blob) || part.size === 0 || part.size > MAX_PART) return { error: "Upload part is missing or too large." };
+  if (!Number.isInteger(index) || !Number.isInteger(total) || index < 0 || total < 1 || index >= total) return { error: "Bad upload part." };
+  if (!DOC_TYPES.includes(meta.mime)) return { error: "Document must be a PDF, PNG, JPG or WEBP file." };
+  if (meta.size > MAX_BIG_DOC) return { error: "The document is too large (max 50 MB)." };
+  const bytes = Buffer.from(await part.arrayBuffer());
+  if (index === 0) {
+    const row = { visaId, fileName: String(meta.fileName || "visa").slice(0, 120), mime: meta.mime, size: Math.round(meta.size), data: bytes };
+    await sql`insert into visa_document_uploads ${sql(row)}
+      on conflict (visa_id) do update set file_name = excluded.file_name, mime = excluded.mime, size = excluded.size,
+        data = excluded.data, updated_at = now()`;
+  } else {
+    const rows = await sql`update visa_document_uploads set data = data || ${bytes}, updated_at = now()
+      where visa_id = ${visaId} and octet_length(data) + ${bytes.length} <= ${MAX_BIG_DOC} returning visa_id`;
+    if (!rows.length) return { error: "Upload was interrupted. Please choose the document again and save." };
+  }
+  if (index === total - 1) {
+    // All parts in: it becomes the visa's document (replacing an older one).
+    await sql.begin(async (tx) => {
+      await tx`insert into visa_documents (visa_id, file_name, mime, size, data)
+        select visa_id, file_name, mime, octet_length(data), data from visa_document_uploads where visa_id = ${visaId}
+        on conflict (visa_id) do update set file_name = excluded.file_name, mime = excluded.mime,
+          size = excluded.size, data = excluded.data, uploaded_at = now()`;
+      await tx`delete from visa_document_uploads where visa_id = ${visaId}`;
+      await tx`update profiles set updated_at = now() where id = ${owner.profileId}`;
+    });
+    refresh();
+  }
+  return { ok: true };
+}
+
 /** Adds a visa (visaId = null) or updates one, with an optional document upload. Users: own record only. */
 export async function saveVisa(profileId: string, visaId: string | null, _: VisaSaveState, form: FormData): Promise<VisaSaveState> {
   if (!isUuid(profileId) || (visaId && !isUuid(visaId))) return { error: "Unknown record." };

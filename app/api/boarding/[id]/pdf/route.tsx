@@ -1,4 +1,5 @@
 import { renderToBuffer } from "@react-pdf/renderer";
+import { streamBytes } from "@/lib/stream-bytes";
 import { boardingTrips, getBoardingPasses, getProfile, getTrips, isUuid } from "@/lib/data";
 import { getDb } from "@/lib/db";
 import { canAccessProfile, getSession } from "@/lib/session";
@@ -23,7 +24,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/boarding/[i
 
   const buffer = await renderToBuffer(<SingleBoardingPassPdf pass={pass} passenger={profile.fullName} tripLabel={tripLabel} />);
   const name = `Boarding-pass-${pass.flightNumber ?? "flight"}-${pass.flightDate ?? ""}.pdf`.replace(/[^\w.\-]+/g, "-");
-  return new Response(new Uint8Array(buffer), {
+  return new Response(streamBytes(buffer), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${name}"`,

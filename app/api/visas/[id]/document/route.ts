@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import { streamBytes } from "@/lib/stream-bytes";
 import { isUuid } from "@/lib/data";
 import { canAccessProfile, getSession } from "@/lib/session";
 
@@ -19,7 +20,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/visas/[id]/d
 
   const download = new URL(request.url).searchParams.get("download") === "1";
   const safeName = doc.fileName.replace(/[^\w.\- ]+/g, "_");
-  return new Response(new Uint8Array(doc.data), {
+  return new Response(streamBytes(doc.data), {
     headers: {
       "Content-Type": doc.mime,
       "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${safeName}"`,
