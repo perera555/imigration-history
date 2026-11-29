@@ -44,12 +44,12 @@ export async function readBoardingPass(profileId: string, form: FormData): Promi
 }
 
 /** Flight details from text read off a scanned PDF or photo in the browser (OCR). */
-export async function readBoardingText(profileId: string, text: string): Promise<BoardingDetails | null> {
-  if (!isUuid(profileId)) return null;
+export async function readBoardingText(profileId: string, text: string): Promise<BoardingDetails[]> {
+  if (!isUuid(profileId)) return [];
   await requireProfileAccess(profileId);
-  const { parseBoardingText } = await import("./boarding-reader");
-  const d = parseBoardingText(String(text ?? "").slice(0, 20_000));
-  return d && Object.values(d).some((v) => v !== null) ? d : null;
+  const { parseBoardingLegs } = await import("./boarding-reader");
+  // Every flight on the page (a scan can hold two boarding passes).
+  return parseBoardingLegs(String(text ?? "").slice(0, 20_000)).filter((d) => Object.values(d).some((v) => v !== null));
 }
 
 export type BoardingSaveState = { error?: string; ok?: string } | undefined;

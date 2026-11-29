@@ -303,10 +303,14 @@ export function VisaForm({
       }
       const passport = mine ?? readPassport;
       if (passport) setOtherPassport(!mine);
+      // The country already chosen (e.g. "+ Add Thailand visa") stays unless the reading is strong:
+      // a weak read (few details) can pick up a country name from a stamp or a loose word.
+      const strong = Object.values(d).filter((v) => v !== null).length >= 4;
+      const country = f.countryCode && d.countryCode && d.countryCode !== f.countryCode && !strong ? f.countryCode : (d.countryCode ?? f.countryCode);
       setF((x) => ({
         ...x,
         passportNumber: passport ?? (isVisaNumber(x.passportNumber, d.visaNumber) ? "" : x.passportNumber),
-        countryCode: d.countryCode ?? x.countryCode,
+        countryCode: country,
         visaType: d.visaType ?? x.visaType,
         visaFormat: d.visaFormat ?? x.visaFormat,
         visaNumber: d.visaNumber ?? x.visaNumber,
@@ -322,7 +326,7 @@ export function VisaForm({
             : String(stayBetween(d.travelFrom ?? x.travelFrom, d.travelTo ?? x.travelTo) ?? x.stayDays),
         issuedAt: d.issuedAt ?? x.issuedAt,
       }));
-      if (d.countryCode) setCountryKey((k) => k + 1);
+      if (country !== f.countryCode) setCountryKey((k) => k + 1);
       const found = Object.values(d).filter((v) => v !== null).length;
       setReadMsg({ ok: `✓ ${found} detail${found === 1 ? "" : "s"} read from the document. ${note}` });
     });

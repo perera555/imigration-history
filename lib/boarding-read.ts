@@ -42,8 +42,8 @@ export async function readBoardingFile(profileId: string, file: File, onProgress
     if (r && "ok" in r) return { details: r.details, legs: [r.details], how: "from the PDF" };
   }
   const texts = await ocrImages(images, onProgress);
-  const d = await readBoardingText(profileId, texts.join("\n")).catch(() => null);
-  return d ? { details: d, legs: [d], how: "from the scan" } : null;
+  const found = await readBoardingText(profileId, texts.join("\n")).catch(() => [] as BoardingDetails[]);
+  return found.length ? { details: found[0], legs: found, how: "from the scan" } : null;
 }
 
 /**

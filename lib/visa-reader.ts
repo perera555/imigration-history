@@ -109,9 +109,16 @@ function parseVisaMrz(
   const line2 = new RegExp(`([A-Z0-9<]{9})${D}([A-Z<]{3})(${D}{6})${D}([MFX<K])(${D}{6})${D}?([A-Z0-9<]*)`);
   let i = -1;
   let m2: RegExpMatchArray | null = null;
+  let joined = false;
   for (let k = 0; k < lines.length && !m2; k++) {
     const m = lines[k].length >= 26 ? lines[k].match(line2) : null;
     if (m && /\d/.test(m[1]) && /^[A-Z<]{3}$/.test(m[2])) [i, m2] = [k, m];
+  }
+  // A scan can break the line in two ("N51 3" / "75309<1LKA…"): try each line joined with the next one.
+  for (let k = 0; k + 1 < lines.length && !m2; k++) {
+    const both = lines[k] + lines[k + 1];
+    const m = lines[k].length < 26 && both.length >= 26 ? both.match(line2) : null;
+    if (m && /\d/.test(m[1]) && /^[A-Z<]{3}$/.test(m[2])) [i, m2, joined] = [k, m, true];
   }
   // Line 1 just above: "V" + one filler (read as <, K, S, C…) + issuing country (3 letters).
   let countryCode: string | null = null;
@@ -136,7 +143,8 @@ function parseVisaMrz(
   void i;
   return {
     countryCode,
-    passportNumber: ok ? m2![1].replace(/</g, "") || null : null,
+    // From a line joined back together the passport number may carry a stray character: not used then.
+    passportNumber: ok && !joined ? m2![1].replace(/</g, "") || null : null,
     expiryDate: ok ? yymmdd(m2![5], true) : null,
     visaNumberDigits: optional,
   };
