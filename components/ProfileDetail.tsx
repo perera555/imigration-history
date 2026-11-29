@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { PdfButtons } from "./PdfButtons";
 import { UpdateButton } from "./UpdateButton";
-import { boardingTrips, travelStats, type Profile, type Stay, type Trip, type Visa } from "@/lib/data";
+import { boardingTrips, travelStats, type BoardingPass, type Profile, type Stay, type Trip, type Visa } from "@/lib/data";
+import { BoardingPassSection } from "./BoardingPassSection";
 import { StaySection } from "./StaySection";
 import { VisaList } from "./VisaList";
 import { TravelCard } from "./TravelCard";
@@ -14,6 +15,8 @@ export function ProfileDetail({
   trips,
   visas = [],
   stays = [],
+  passes = [],
+  canDelete = false,
   showBack,
   showDocuments = false,
 }: {
@@ -21,6 +24,10 @@ export function ProfileDetail({
   trips: Trip[];
   visas?: Visa[];
   stays?: Stay[];
+  /** Boarding passes (owner and admins). */
+  passes?: BoardingPass[];
+  /** Admins can delete. */
+  canDelete?: boolean;
   showBack?: boolean;
   /** Owner or admin: list every saved PDF / document below the travel card. */
   showDocuments?: boolean;
@@ -59,6 +66,11 @@ export function ProfileDetail({
 
       {/* Visas: shown below the immigration record */}
       <VisaList profileId={profile.id} holder={profile} visas={visas} trips={trips} stays={stays} canViewDocument={showDocuments} canDelete={showDocuments} />
+
+      {/* Boarding passes (owner and admins): upload, scan and read, show / hide */}
+      {showDocuments && (
+        <BoardingPassSection profileId={profile.id} holder={profile.fullName} passes={passes} trips={boardingTrips(trips)} canDelete={canDelete} />
+      )}
 
       {/* All PDFs & documents: at the bottom of the page */}
       {showDocuments && <DocumentsPanel profileId={profile.id} />}

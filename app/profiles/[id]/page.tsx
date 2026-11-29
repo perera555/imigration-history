@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { getProfile, getTrips, getVisas, getStays } from "@/lib/data";
+import { getProfile, getTrips, getVisas, getStays, getBoardingPasses } from "@/lib/data";
 import { canAccessProfile, getSession } from "@/lib/session";
 import { connection } from "next/server";
 import { ProfileDetail, ProfileSkeleton } from "@/components/ProfileDetail";
@@ -20,6 +20,17 @@ async function ProfileView({ params }: { params: PageProps<"/profiles/[id]">["pa
   if (!profile) notFound();
   // Hotels / homes stayed are private: only the owner and admins see them.
   const own = !!session && canAccessProfile(session, id);
-  const stays = own ? await getStays(id) : [];
-  return <ProfileDetail profile={profile} trips={trips} visas={visas} stays={stays} showBack showDocuments={own} />;
+  const [stays, passes] = own ? await Promise.all([getStays(id), getBoardingPasses(id)]) : [[], []];
+  return (
+    <ProfileDetail
+      profile={profile}
+      trips={trips}
+      visas={visas}
+      stays={stays}
+      passes={passes}
+      canDelete={session?.role === "admin"}
+      showBack
+      showDocuments={own}
+    />
+  );
 }
