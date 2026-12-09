@@ -19,7 +19,7 @@ async function ProfileView({ params }: { params: PageProps<"/profiles/[id]">["pa
   const [profile, trips, visas, session] = await Promise.all([getProfile(id), getTrips(id), getVisas(id), getSession()]);
   if (!profile) notFound();
   // Hotels / homes stayed are private: only the owner and admins see them.
-  const own = !!session && canAccessProfile(session, id);
+  const own = !!session && (await canAccessProfile(session, id));
   const [stays, passes] = own ? await Promise.all([getStays(id), getBoardingPasses(id)]) : [[], []];
   return (
     <ProfileDetail

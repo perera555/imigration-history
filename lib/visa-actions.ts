@@ -221,7 +221,7 @@ export async function deleteVisaPage(pageId: string) {
   if (!isUuid(pageId)) return;
   const sql = await getDb();
   const [owner] = await sql<{ profileId: string }[]>`select v.profile_id from visa_pages p join visas v on v.id = p.visa_id where p.id = ${pageId}`;
-  if (!owner || !canAccessProfile(session, owner.profileId)) return;
+  if (!owner || !(await canAccessProfile(session, owner.profileId))) return;
   await saveRestorePoint(sql, { visaPageId: pageId }, "Deleted a visa page photo", session.email);
   await sql`delete from visa_pages where id = ${pageId}`;
   await flash("Visa page removed successfully");
@@ -273,7 +273,7 @@ export async function uploadVisaDocumentPart(
   const session = await requireAuth();
   const sql = await getDb();
   const [owner] = await sql<{ profileId: string }[]>`select profile_id from visas where id = ${visaId}`;
-  if (!owner || !canAccessProfile(session, owner.profileId)) return { error: "Unknown visa." };
+  if (!owner || !(await canAccessProfile(session, owner.profileId))) return { error: "Unknown visa." };
   const part = form.get("part");
   if (!(part instanceof Blob) || part.size === 0 || part.size > MAX_PART) return { error: "Upload part is missing or too large." };
   if (!Number.isInteger(index) || !Number.isInteger(total) || index < 0 || total < 1 || index >= total) return { error: "Bad upload part." };
@@ -469,7 +469,7 @@ export async function deleteVisa(visaId: string) {
   if (!isUuid(visaId)) return;
   const sql = await getDb();
   const [owner] = await sql<{ profileId: string }[]>`select profile_id from visas where id = ${visaId}`;
-  if (!owner || !canAccessProfile(session, owner.profileId)) return;
+  if (!owner || !(await canAccessProfile(session, owner.profileId))) return;
   await saveRestorePoint(sql, { visaId }, "Deleted a visa (with its document)", session.email);
   await sql`delete from visas where id = ${visaId}`;
   await flash("Visa deleted successfully");

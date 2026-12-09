@@ -10,7 +10,8 @@ import { BACKUP_TABLES, backupHeader, encodeRow } from "@/lib/backup";
  */
 export async function GET() {
   const session = await getSession();
-  if (!session || session.role !== "admin") return new Response("Admins only.", { status: 403 });
+  // Whole-database data: the platform owner (super-admin) only, never other organisations' admins.
+  if (!session || session.role !== "admin" || !session.isSuperAdmin) return new Response("Not allowed.", { status: 403 });
   const sql = await getDb();
   const enc = new TextEncoder();
   const exportedAt = new Date().toISOString();

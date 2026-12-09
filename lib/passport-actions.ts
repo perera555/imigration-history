@@ -5,7 +5,7 @@ import { getDb } from "./db";
 import { saveRestorePoint } from "./backup";
 import { flash } from "./flash";
 import { isUuid, PASSPORT_PAGES } from "./data";
-import { canAccessProfile, requireAdmin, requireAuth, requireProfileAccess } from "./session";
+import { canAccessProfile, requireAdminForProfile, requireAuth, requireProfileAccess } from "./session";
 
 const DOC_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -145,7 +145,7 @@ export async function deletePassportPdf(documentId: string) {
   if (!isUuid(documentId)) return;
   const sql = await getDb();
   const [d] = await sql<{ passportNumber: string; profileId: string }[]>`select passport_number, profile_id from passport_documents where id = ${documentId}`;
-  if (!d || !canAccessProfile(session, d.profileId)) return;
+  if (!d || !(await canAccessProfile(session, d.profileId))) return;
   await saveRestorePoint(sql, { passportDocumentId: documentId }, `Deleted the PDF of passport ${d.passportNumber}`, session.email);
   await sql`delete from passport_documents where id = ${documentId}`;
   await flash(`Passport ${d.passportNumber} PDF deleted successfully`);
@@ -154,11 +154,11 @@ export async function deletePassportPdf(documentId: string) {
 
 /** Removes one page (admins only, like other deletes; a restore point is saved first). */
 export async function deletePassportPage(pageId: string) {
-  const session = await requireAdmin();
   if (!isUuid(pageId)) return;
   const sql = await getDb();
-  const [p] = await sql<{ passportNumber: string; pageNo: number }[]>`select passport_number, page_no from passport_pages where id = ${pageId}`;
+  const [p] = await sql<{ passportNumber: string; pageNo: number; profileId: string }[]>`select passport_number, page_no, profile_id from passport_pages where id = ${pageId}`;
   if (!p) return;
+  const session = await requireAdminForProfile(p.profileId); // own organisation only
   await saveRestorePoint(sql, { passportPageId: pageId }, `Deleted page ${p.pageNo} of passport ${p.passportNumber}`, session.email);
   await sql`delete from passport_pages where id = ${pageId}`;
   await flash(`Page ${p.pageNo} of ${p.passportNumber} deleted successfully`);

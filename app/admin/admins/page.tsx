@@ -38,7 +38,8 @@ async function AdminList() {
   const session = await requireAdmin();
   const sql = await getDb();
   const admins = await sql<{ id: string; email: string; name: string; role: string; profileId: string | null; createdAt: Date }[]>`
-    select id, email, name, role, profile_id, created_at from admins order by role, created_at`;
+    select id, email, name, role, profile_id, created_at from admins
+    where organization_id = ${session.organizationId} order by role, created_at`;
 
   return (
     <div className="panel divide-y divide-line">

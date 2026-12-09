@@ -16,7 +16,7 @@
     "db:migrate": "node --env-file-if-exists=.env.local scripts/db-migrate.mjs",
     "db:backup": "node --env-file-if-exists=.env.local scripts/db-backup.mjs",
     "db:restore": "node scripts/db-restore.mjs",
-    "test": "node --test --experimental-strip-types tests/"
+    "test": "node --test --experimental-strip-types tests/*.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",

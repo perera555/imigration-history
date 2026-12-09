@@ -7,7 +7,7 @@ import { flash } from "./flash";
 import { isUuid } from "./data";
 import { STAY_KINDS } from "./stay-kinds";
 import { isCountryCode } from "./countries";
-import { requireAdmin, requireProfileAccess } from "./session";
+import { requireAdminForProfile, requireProfileAccess } from "./session";
 
 const DOC_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -128,9 +128,11 @@ export async function saveStay(profileId: string, stayId: string | null, _: Stay
 
 /** Deleting is admin-only, like trips and visas; a restore point is saved first. */
 export async function deleteStay(stayId: string) {
-  const session = await requireAdmin();
   if (!isUuid(stayId)) return;
   const sql = await getDb();
+  const [owner] = await sql<{ profileId: string }[]>`select profile_id from stays where id = ${stayId}`;
+  if (!owner) return;
+  const session = await requireAdminForProfile(owner.profileId); // own organisation only
   await saveRestorePoint(sql, { stayId }, "Deleted a hotel / Airbnb stay", session.email);
   await sql`delete from stays where id = ${stayId}`;
   await flash("Stay deleted successfully");

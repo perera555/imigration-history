@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { getDb } from "./db";
-import { requireAdmin } from "./session";
+import { requireSuperAdmin } from "./session";
 import { flash } from "./flash";
 import {
   BACKUP_TABLES,
@@ -24,7 +24,7 @@ export async function restoreRows(
   rows: Record<string, unknown>[],
   how: string = "missing",
 ): Promise<RestoreCount & { error?: string }> {
-  await requireAdmin();
+  await requireSuperAdmin();
   const out: RestoreCount = { added: 0, updated: 0, skipped: 0 };
   if (!(BACKUP_TABLES as readonly string[]).includes(table)) return { ...out, skipped: rows.length, error: `Unknown table ${table}` };
   const sql = await getDb();
@@ -42,7 +42,7 @@ export async function restoreRows(
 
 /** Current number of records per table (shown on the recovery page). */
 export async function recordCounts(): Promise<Record<string, number>> {
-  await requireAdmin();
+  await requireSuperAdmin();
   const sql = await getDb();
   const out: Record<string, number> = {};
   for (const t of BACKUP_TABLES) {
@@ -55,7 +55,7 @@ export async function recordCounts(): Promise<Record<string, number>> {
 export type RestorePointInfo = { id: string; createdAt: string; reason: string; kind: string; createdBy: string; records: number; size: number };
 
 export async function listRestorePoints(): Promise<RestorePointInfo[]> {
-  await requireAdmin();
+  await requireSuperAdmin();
   const sql = await getDb();
   const rows = await sql<(Omit<RestorePointInfo, "createdAt"> & { createdAt: Date })[]>`
     select id, created_at, reason, kind, created_by, records, size from restore_points order by created_at desc`;
@@ -66,7 +66,7 @@ export type PointState = { ok?: string; error?: string } | undefined;
 
 /** "Create restore point now": a full copy of every record. */
 export async function createRestorePoint(): Promise<PointState> {
-  const session = await requireAdmin();
+  const session = await requireSuperAdmin();
   const sql = await getDb();
   try {
     await saveRestorePoint(sql, { all: true }, "Created on request", session.email);
@@ -81,7 +81,7 @@ export async function createRestorePoint(): Promise<PointState> {
 
 /** Restores everything in a restore point. */
 export async function restoreFromPoint(id: string, how: string): Promise<PointState> {
-  await requireAdmin();
+  await requireSuperAdmin();
   if (!isUuid(id)) return { error: "Unknown restore point." };
   const sql = await getDb();
   const [p] = await sql<{ data: Buffer; reason: string }[]>`select data, reason from restore_points where id = ${id}`;
@@ -107,7 +107,7 @@ export async function restoreFromPoint(id: string, how: string): Promise<PointSt
 }
 
 export async function deleteRestorePoint(id: string) {
-  await requireAdmin();
+  await requireSuperAdmin();
   if (!isUuid(id)) return;
   const sql = await getDb();
   await sql`delete from restore_points where id = ${id}`;

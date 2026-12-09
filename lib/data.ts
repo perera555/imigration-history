@@ -68,7 +68,9 @@ export type CountryGroup = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (id: string) => UUID.test(id);
 
-export async function listProfiles(): Promise<ProfileSummary[]> {
+/** Travellers of one organisation only (tenant isolation). */
+export async function listProfiles(organizationId: string): Promise<ProfileSummary[]> {
+  if (!isUuid(organizationId)) return [];
   const sql = await getDb();
   return sql<ProfileSummary[]>`
     select p.id, p.full_name, p.photo, p.passport_number, p.nationality,
@@ -79,6 +81,7 @@ export async function listProfiles(): Promise<ProfileSummary[]> {
            greatest(p.updated_at, max(t.created_at))::date::text as last_updated
     from profiles p
     left join trips t on t.profile_id = p.id
+    where p.organization_id = ${organizationId}
     group by p.id
     order by p.full_name`;
 }

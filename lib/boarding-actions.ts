@@ -5,7 +5,7 @@ import { getDb } from "./db";
 import { saveRestorePoint } from "./backup";
 import { flash } from "./flash";
 import { isUuid } from "./data";
-import { requireAdmin, requireProfileAccess } from "./session";
+import { requireAdminForProfile, requireProfileAccess } from "./session";
 import type { BoardingDetails } from "./boarding-reader";
 
 const DOC_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
@@ -150,9 +150,11 @@ export async function saveBoardingPass(
 
 /** Deleting is admin-only, like trips and visas. */
 export async function deleteBoardingPass(passId: string) {
-  const session = await requireAdmin();
   if (!isUuid(passId)) return;
   const sql = await getDb();
+  const [owner] = await sql<{ profileId: string }[]>`select profile_id from boarding_passes where id = ${passId}`;
+  if (!owner) return;
+  const session = await requireAdminForProfile(owner.profileId); // own organisation only
   await saveRestorePoint(sql, { passId }, "Deleted a boarding pass", session.email);
   await sql`delete from boarding_passes where id = ${passId}`;
   await flash("Boarding pass deleted successfully");

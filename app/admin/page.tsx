@@ -46,8 +46,8 @@ export default function AdminPage() {
 }
 
 async function ProfileTable() {
-  await requireAdmin();
-  const profiles = await listProfiles();
+  const session = await requireAdmin();
+  const profiles = await listProfiles(session.organizationId);
   if (!profiles.length) {
     return <div className="panel p-10 text-center text-ink-soft">No profiles yet — create one to get started.</div>;
   }

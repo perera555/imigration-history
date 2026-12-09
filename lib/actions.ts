@@ -9,6 +9,8 @@ import { isCountryCode } from "./countries";
 import {
   canAccessProfile,
   createSession,
+  requireAdminForProfile,
+  requireOrgAdmin,
   deleteSession,
   requireAdmin,
   requireAuth,
@@ -18,6 +20,8 @@ import { hashPassword, newResetToken, sha256, validatePassword, verifyPassword }
 import { sendEmail } from "./email";
 import { saveRestorePoint } from "./backup";
 import { flash } from "./flash";
+import { DEFAULT_ORGANIZATION_ID } from "./tenancy";
+import { checkLimit } from "./licensing";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -68,14 +72,23 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
 
   const sql = await getDb();
   const passwordHash = await hashPassword(password);
+  // SIGNUP_MODE=own-organization (commercial): every sign-up gets its own private organisation (Free plan).
+  // Otherwise (default, as before): new accounts join the original organisation as its users.
+  const ownOrganization = process.env.SIGNUP_MODE === "own-organization";
   const accountId = await sql.begin(async (tx) => {
     const exists = await tx`select 1 from admins where email = ${email}`;
     if (exists.length) return null;
+    const organizationId = ownOrganization
+      ? (
+          await tx<{ id: string }[]>`insert into organizations (name, slug, kind)
+            values (${name}, ${`u-${crypto.randomUUID().slice(0, 12)}`}, 'individual') returning id`
+        )[0].id
+      : DEFAULT_ORGANIZATION_ID;
     const [profile] = await tx<{ id: string }[]>`
-      insert into profiles (full_name, email) values (${name}, ${email}) returning id`;
+      insert into profiles (full_name, email, organization_id) values (${name}, ${email}, ${organizationId}) returning id`;
     const [account] = await tx<{ id: string }[]>`
-      insert into admins (email, name, password_hash, role, profile_id)
-      values (${email}, ${name}, ${passwordHash}, 'user', ${profile.id}) returning id`;
+      insert into admins (email, name, password_hash, role, profile_id, organization_id, org_role)
+      values (${email}, ${name}, ${passwordHash}, 'user', ${profile.id}, ${organizationId}, 'customer') returning id`;
     return account.id;
   });
   if (!accountId) return { error: "An account with that email already exists. Sign in instead." };
@@ -174,8 +187,20 @@ export async function resetPassword(token: string, _: FormState, form: FormData)
 
 // ---------------- admins ----------------
 
+/** What a new employee may do until an admin changes it. */
+const DEFAULT_EMPLOYEE_PERMISSIONS = ["customers.read", "customers.write", "documents.read", "documents.write", "reports.read"];
+
+/** The account is in the same organisation, and only the owner may change the owner's account. */
+async function canManageAccount(session: Awaited<ReturnType<typeof requireOrgAdmin>>, accountId: string) {
+  const sql = await getDb();
+  const [target] = await sql<{ orgRole: string }[]>`select org_role from admins
+    where id = ${accountId} and organization_id = ${session.organizationId}`;
+  if (!target) return false;
+  return target.orgRole !== "owner" || session.orgRole === "owner";
+}
+
 export async function addAdmin(_: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  const session = await requireOrgAdmin(); // owners / admins of the organisation (not employees)
   const name = text(form, "name", 100) ?? "";
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const password = String(form.get("password") ?? "");
@@ -183,7 +208,11 @@ export async function addAdmin(_: FormState, form: FormData): Promise<FormState>
   const problem = validatePassword(password);
   if (problem) return { error: problem };
 
-  const role = form.get("role") === "admin" ? "admin" : "user";
+  // admin = organisation admin; employee = staff with limited permissions; user = customer (own record only).
+  const kind = form.get("role") === "admin" ? "admin" : form.get("role") === "employee" ? "employee" : "user";
+  const role = kind === "user" ? "user" : "admin";
+  const orgRole = kind === "user" ? "customer" : kind;
+  const permissions = kind === "employee" ? DEFAULT_EMPLOYEE_PERMISSIONS : [];
   if (role === "user" && !name) return { error: "Enter the user's full name (it starts their travel record)." };
 
   const sql = await getDb();
@@ -192,39 +221,47 @@ export async function addAdmin(_: FormState, form: FormData): Promise<FormState>
     if ((await tx`select 1 from admins where email = ${email}`).length) return false;
     // A user gets their own empty travel record, like signing up themselves.
     const profileId =
-      role === "user" ? (await tx<{ id: string }[]>`insert into profiles (full_name, email) values (${name}, ${email}) returning id`)[0].id : null;
-    await tx`insert into admins (email, name, password_hash, role, profile_id) values (${email}, ${name}, ${passwordHash}, ${role}, ${profileId})`;
+      role === "user"
+        ? (await tx<{ id: string }[]>`insert into profiles (full_name, email, organization_id)
+            values (${name}, ${email}, ${session.organizationId}) returning id`)[0].id
+        : null;
+    await tx`insert into admins (email, name, password_hash, role, profile_id, organization_id, org_role, permissions)
+      values (${email}, ${name}, ${passwordHash}, ${role}, ${profileId}, ${session.organizationId}, ${orgRole}, ${permissions})`;
     return true;
   });
   if (!created) return { error: "An account with that email already exists." };
-  const what = role === "admin" ? "Admin" : "User";
+  const what = kind === "admin" ? "Admin" : kind === "employee" ? "Employee" : "User";
   await flash(`${what} account for ${email} created successfully`);
   refresh();
   return { ok: `${what} account ${email} created. They can sign in with this email and password.` };
 }
 
 export async function setAdminPassword(adminId: string, _: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  const session = await requireOrgAdmin();
   if (!isUuid(adminId)) return { error: "Unknown admin." };
+  if (!(await canManageAccount(session, adminId))) return { error: "Admin not found." };
   const password = String(form.get("password") ?? "");
   const problem = validatePassword(password);
   if (problem) return { error: problem };
   const sql = await getDb();
-  const rows = await sql`update admins set password_hash = ${await hashPassword(password)} where id = ${adminId} returning id`;
+  const rows = await sql`update admins set password_hash = ${await hashPassword(password)}
+    where id = ${adminId} and organization_id = ${session.organizationId} returning id`;
   if (!rows.length) return { error: "Admin not found." };
   await flash("Password updated successfully");
   return { ok: "Password updated." };
 }
 
 export async function deleteAdmin(adminId: string) {
-  const session = await requireAdmin();
+  const session = await requireOrgAdmin();
   if (!isUuid(adminId) || adminId === session.adminId) return; // can't remove yourself
+  if (!(await canManageAccount(session, adminId))) return;
   const sql = await getDb();
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(724520)`;
     const [target] = await tx<{ role: string }[]>`select role from admins where id = ${adminId}`;
     if (!target) return;
-    const [{ count }] = await tx<{ count: number }[]>`select count(*)::int as count from admins where role = 'admin'`;
+    const [{ count }] = await tx<{ count: number }[]>`select count(*)::int as count from admins
+      where role = 'admin' and org_role in ('owner', 'admin') and organization_id = ${session.organizationId}`;
     // Users can always be removed; an admin only while another admin remains.
     if (target.role !== "admin" || count > 1) {
       await saveRestorePoint(tx, { adminId }, "Removed an account", session.email);
@@ -291,11 +328,13 @@ function readProfile(form: FormData) {
 }
 
 export async function createProfile(_: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  const session = await requireAdmin();
   const parsed = readProfile(form);
   if ("error" in parsed) return { error: parsed.error };
+  const limit = await checkLimit(session.organizationId, "customers");
+  if (limit) return { error: limit };
   const sql = await getDb();
-  const [row] = await sql<{ id: string }[]>`insert into profiles ${sql(parsed.values)} returning id`;
+  const [row] = await sql<{ id: string }[]>`insert into profiles ${sql({ ...parsed.values, organizationId: session.organizationId })} returning id`;
   await flash(`Record for ${parsed.values.fullName} created`);
   redirect(`/admin/profiles/${row.id}?created=1`);
 }
@@ -314,8 +353,8 @@ export async function updateProfile(id: string, _: FormState, form: FormData): P
 }
 
 export async function deleteProfile(id: string) {
-  const session = await requireAdmin();
   if (!isUuid(id)) return;
+  const session = await requireAdminForProfile(id); // admins of the profile's own organisation only
   const sql = await getDb();
   const [p] = await sql<{ fullName: string }[]>`select full_name from profiles where id = ${id}`;
   if (!p) return;
@@ -376,7 +415,7 @@ export async function updateTrip(tripId: string, _: FormState, form: FormData): 
   if ("error" in parsed) return { error: parsed.error };
   const sql = await getDb();
   const [owner] = await sql<{ profileId: string }[]>`select profile_id from trips where id = ${tripId}`;
-  if (!owner || !canAccessProfile(session, owner.profileId)) return { error: "Trip not found." };
+  if (!owner || !(await canAccessProfile(session, owner.profileId))) return { error: "Trip not found." };
   const [row] = await sql<{ profileId: string }[]>`
     update trips set ${sql(parsed.values)} where id = ${tripId} returning profile_id`;
   if (!row) return { error: "Trip not found." };
@@ -656,6 +695,7 @@ export async function saveImport(
   if (session.role !== "admin" && (target === "new" || target !== session.profileId)) {
     return { error: "You can only import into your own record." };
   }
+  if (target !== "new" && !(await canAccessProfile(session, target))) return { error: "Unknown record." };
   const trips = [];
   for (const trip of payload.trips.slice(0, 500)) {
     const cleaned = cleanTrip(trip);
@@ -668,7 +708,13 @@ export async function saveImport(
   let profileId = target;
   if (target === "new") {
     if (!profileValues.fullName) return { error: "Full name is required to create a new profile." };
-    const [row] = await sql<{ id: string }[]>`insert into profiles ${sql({ ...profileValues, fullName: profileValues.fullName })} returning id`;
+    const limit = await checkLimit(session.organizationId, "customers");
+    if (limit) return { error: limit };
+    const [row] = await sql<{ id: string }[]>`insert into profiles ${sql({
+      ...profileValues,
+      fullName: profileValues.fullName,
+      organizationId: session.organizationId,
+    })} returning id`;
     profileId = row.id;
   } else {
     if (!isUuid(target)) return { error: "Unknown profile." };
@@ -718,7 +764,7 @@ export async function deleteTrip(tripId: string) {
   if (!isUuid(tripId)) return;
   const sql = await getDb();
   const [owner] = await sql<{ profileId: string }[]>`select profile_id from trips where id = ${tripId}`;
-  if (!owner || !canAccessProfile(session, owner.profileId)) return;
+  if (!owner || !(await canAccessProfile(session, owner.profileId))) return;
   await saveRestorePoint(sql, { tripIds: [tripId] }, "Deleted a visit from the immigration record", session.email);
   const [row] = await sql<{ profileId: string }[]>`delete from trips where id = ${tripId} returning profile_id`;
   if (row) await sql`update profiles set updated_at = now() where id = ${row.profileId}`;

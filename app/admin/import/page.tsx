@@ -31,7 +31,7 @@ export default function ImportPage({ searchParams }: PageProps<"/admin/import">)
 async function ImportLoader({ searchParams }: { searchParams: PageProps<"/admin/import">["searchParams"] }) {
   const session = await requireAuth();
   const isAdmin = session.role === "admin";
-  const [{ profile }, all] = await Promise.all([searchParams, listProfiles()]);
+  const [{ profile }, all] = await Promise.all([searchParams, listProfiles(session.organizationId)]);
   const profiles = isAdmin ? all : all.filter((p) => p.id === session.profileId);
   const wanted = typeof profile === "string" ? profile : "";
   const defaultTarget = profiles.some((p) => p.id === wanted)

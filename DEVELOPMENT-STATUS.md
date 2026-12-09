@@ -22,10 +22,21 @@ Started: 2026-12-09.
 - [x] 0. Backups: local DB full backup, verified by test restore (`scripts/db-backup.mjs`,
       `scripts/db-restore.mjs`); git bundle of all history. Stored outside the repo in
       `../imigration-history-backups/`.
-- [ ] 1. Prisma + ESLint set-up; baseline migration of the existing schema.
-- [ ] 2. Organisations (tenants), branches, accounts per organisation; existing data → default organisation.
-- [ ] 3. Tenant isolation in every access check + automated isolation tests.
-- [ ] 4. Licensing: plans, keys, activation, verification, devices, limits, history; super-admin dashboard.
+- [x] 1. Prisma 7.10.1 + ESLint; migrations `0_baseline` (existing schema) and `1_commercial_platform`
+      (transactional). `npm run db:migrate` = backup → baseline existing DB → `prisma migrate deploy`.
+      Applied to the LOCAL database only; existing rows verified unchanged.
+- [x] 2. Organisations: existing data → "My Family" organisation (`00000000-0000-4000-8000-000000000001`),
+      first admin = owner + super-admin, complimentary non-expiring Enterprise licence. 5 plans seeded.
+      Sign-up: unchanged by default; `SIGNUP_MODE=own-organization` gives each sign-up its own organisation.
+- [x] 3. Tenant isolation: `lib/session.ts` (`canAccessProfile` async + organisation check,
+      `requireAdminForProfile`, `requireOrgAdmin`, `requireSuperAdmin`, `hasPermission`); deletes, import,
+      account management, profile lists, `/records` (now sign-in only, was public), whole-database backup /
+      restore points (super-admin only). Tests: `npm test` (6 unit), `node --env-file=.env.local
+      tests/isolation.e2e.mjs` (19 checks, needs `npm run dev`) — all pass.
+- [~] 4. Licensing: engine done (`lib/licence-core.ts`, `lib/licensing.ts`: keys, activation, renew, suspend,
+      resume, cancel, transfer, devices, limits, read-only on expiry, history, audit). Limit checks wired
+      into creating profiles. NOT yet: super-admin dashboard pages, customer "Licence & devices" page,
+      device check API, limit checks on adding accounts.
 - [ ] 5. Subscriptions & payments (Paddle): checkout, webhooks (verified signatures), invoices, refunds.
 - [ ] 6. Security: 2FA (TOTP), rate limiting, lockout, audit log, session list.
 - [ ] 7. Business edition: employees, permissions, customer management, customer portal, branding.
@@ -45,5 +56,16 @@ Started: 2026-12-09.
 - Custom domain (owner is setting it up in Vercel + Cloudflare; then set APP_URL).
 - Legal templates need review by a lawyer before commercial release.
 
+## Not yet done / known items
+- Production database NOT migrated; nothing pushed. Before deploying: owner approval → production backup
+  (`npm run db:backup` with the production URL, read-only) → `npm run db:migrate` → push.
+- Vercel build now runs `prisma generate && next build` (postinstall too).
+- ESLint: 14 warnings in existing forms (React Compiler advice: setState in effects, refs in render).
+- `@serwist/next` is in package.json (added by the owner) but not used; the app uses its own public/sw.js.
+- Accounts menu still shows "Backup & recovery" to all admins (the page itself is super-admin only now).
+- `/profiles/<id>` public View-card link still works for anyone with the link (share feature); add a
+  per-profile sharing switch later.
+
 ## Next task
-Phase 1 (in progress).
+Phase 4 (continue): super-admin licensing dashboard (`/platform`), licence pages for organisations,
+`/api/licence/check` device API, limit checks in addAdmin; then Phase 5 (Paddle).

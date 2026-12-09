@@ -41,7 +41,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/profiles/[id
   const [profile, trips, visas, passes, session] = await Promise.all([getProfile(id), getTrips(id), getVisas(id), getBoardingPasses(id), getSession()]);
   if (!profile) return Response.json({ error: "Not found" }, { status: 404 });
   // Hotels and boarding passes are private: only the owner and admins get them in the PDF.
-  const canSeePrivate = !!session && canAccessProfile(session, id);
+  const canSeePrivate = !!session && (await canAccessProfile(session, id));
   if (!canSeePrivate) {
     parts.stays = false;
     parts.boarding = false;

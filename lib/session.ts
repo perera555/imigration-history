@@ -7,7 +7,21 @@ import { SESSION_COOKIE, signSession, readSessionToken, type SessionPayload } fr
 const REMEMBER_AGE = 60 * 60 * 24 * 30; // "Remember me": 30 days
 const SHORT_AGE = 60 * 60 * 12; // otherwise: 12 hours, cookie cleared when the browser closes
 
-export type Account = SessionPayload & { role: "admin" | "user"; profileId: string | null; name: string };
+export type Account = SessionPayload & {
+  role: "admin" | "user";
+  profileId: string | null;
+  name: string;
+  /** Tenant: the organisation this account belongs to. All data access is limited to it. */
+  organizationId: string;
+  /** owner | admin | employee (role "admin"), customer (role "user"). */
+  orgRole: "owner" | "admin" | "employee" | "customer";
+  /** Employee permissions (owners and admins have every permission). */
+  permissions: string[];
+  /** Platform operator: central licensing dashboard and whole-database restore points. */
+  isSuperAdmin: boolean;
+};
+
+const ORG_ROLES = ["owner", "admin", "employee", "customer"] as const;
 
 export async function createSession(session: SessionPayload, remember = false) {
   const token = await signSession(session, remember ? REMEMBER_AGE : SHORT_AGE);
@@ -29,15 +43,39 @@ export async function getSession(): Promise<Account | null> {
   const session = await readSessionToken((await cookies()).get(SESSION_COOKIE)?.value);
   if (!session) return null;
   const sql = await getDb();
-  const [row] = await sql<{ role: string; profileId: string | null; name: string; email: string }[]>`
-    select role, profile_id, name, email from admins where id = ${session.adminId}`;
+  const [row] = await sql<
+    {
+      role: string;
+      profileId: string | null;
+      name: string;
+      email: string;
+      organizationId: string;
+      orgRole: string;
+      permissions: string[];
+      isSuperAdmin: boolean;
+      orgStatus: string;
+    }[]
+  >`
+    select a.role, a.profile_id, a.name, a.email, a.organization_id, a.org_role, a.permissions, a.is_super_admin,
+           o.status as org_status
+    from admins a join organizations o on o.id = a.organization_id
+    where a.id = ${session.adminId}`;
   if (!row) return null;
+  // A suspended organisation can't be used (its data is kept). The platform operator is never locked out.
+  if (row.orgStatus !== "active" && !row.isSuperAdmin) return null;
+  const role = row.role === "user" ? "user" : "admin";
+  const orgRole = (ORG_ROLES as readonly string[]).includes(row.orgRole) ? (row.orgRole as Account["orgRole"]) : role === "user" ? "customer" : "employee";
   return {
     adminId: session.adminId,
     email: row.email,
     name: row.name,
-    role: row.role === "user" ? "user" : "admin",
+    role,
     profileId: row.profileId,
+    organizationId: row.organizationId,
+    // A "user" account is always a customer, whatever the column says.
+    orgRole: role === "user" ? "customer" : orgRole === "customer" ? "employee" : orgRole,
+    permissions: row.permissions ?? [],
+    isSuperAdmin: row.isSuperAdmin,
   };
 }
 
@@ -56,13 +94,51 @@ export async function requireAdmin(): Promise<Account> {
   return session;
 }
 
-/** Admins can open any profile; users only their own. */
-export async function requireProfileAccess(profileId: string): Promise<Account> {
-  const session = await requireAuth();
-  if (session.role !== "admin" && session.profileId !== profileId) redirect("/account");
+/** Owners and admins of the organisation (not employees): accounts, settings, billing. */
+export async function requireOrgAdmin(): Promise<Account> {
+  const session = await requireAdmin();
+  if (session.orgRole !== "owner" && session.orgRole !== "admin") redirect("/admin");
   return session;
 }
 
-export function canAccessProfile(session: Account, profileId: string) {
-  return session.role === "admin" || session.profileId === profileId;
+/** The platform operator only (central licensing, whole-database restore points). */
+export async function requireSuperAdmin(): Promise<Account> {
+  const session = await requireAdmin();
+  if (!session.isSuperAdmin) redirect("/admin");
+  return session;
+}
+
+/** True when the account has a permission (owners and admins have all; customers none). */
+export function hasPermission(session: Account, permission: string) {
+  if (session.role !== "admin") return false;
+  if (session.orgRole === "owner" || session.orgRole === "admin") return true;
+  return session.permissions.includes(permission);
+}
+
+/** Admins and employees open the profiles of their own organisation; users only their own profile. */
+export async function requireProfileAccess(profileId: string): Promise<Account> {
+  const session = await requireAuth();
+  if (!(await canAccessProfile(session, profileId))) redirect(session.role === "admin" ? "/admin" : "/account");
+  return session;
+}
+
+/**
+ * Tenant isolation: the profile must belong to the account's organisation (admins / employees),
+ * or be the account's own profile (users). Unknown ids are never accessible.
+ */
+export async function canAccessProfile(session: Account, profileId: string | null | undefined): Promise<boolean> {
+  if (!profileId) return false;
+  if (session.role !== "admin") return session.profileId === profileId;
+  const sql = await getDb();
+  const rows = await sql`select 1 from profiles where id = ${profileId}::uuid and organization_id = ${session.organizationId}::uuid`.catch(
+    () => [],
+  );
+  return rows.length > 0;
+}
+
+/** Admins (not users) of the profile's organisation — e.g. deleting records. */
+export async function requireAdminForProfile(profileId: string | null | undefined): Promise<Account> {
+  const session = await requireAdmin();
+  if (!(await canAccessProfile(session, profileId))) redirect("/admin");
+  return session;
 }
