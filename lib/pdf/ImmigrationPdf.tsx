@@ -586,7 +586,7 @@ export function ImmigrationPdf({
         <Page size="A4" orientation="landscape" style={[s.page, { paddingHorizontal: 40 }]}>
           {titleRow}
           <Text style={s.sectionTitle}>Boarding Passes (actual size)</Text>
-          <Text style={[s.note, { marginBottom: 10 }]}>Actual size 203 x 83 mm. Print at 100% (no "fit to page").</Text>
+          <Text style={[s.note, { marginBottom: 10 }]}>Actual size 203 x 83 mm. Print at 100% (no &quot;fit to page&quot;).</Text>
           {boarding.length === 0 && <Text style={{ color: MUTED }}>No boarding passes uploaded yet.</Text>}
           {boarding.length > 0 && boardingTable}
           {boarding.map((b) => (

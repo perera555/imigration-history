@@ -6,7 +6,7 @@ import { saveRestorePoint } from "./backup";
 import { flash } from "./flash";
 import { isUuid } from "./data";
 import { isCountryCode, NATIONALITIES } from "./countries";
-import { canAccessProfile, requireAdmin, requireAuth, requireProfileAccess } from "./session";
+import { canAccessProfile, requireAuth, requireProfileAccess } from "./session";
 import type { VisaDetails } from "./visa-reader";
 import { looksLikePassport } from "./visa-types";
 

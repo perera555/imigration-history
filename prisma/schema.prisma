@@ -1,0 +1,555 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model admins {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email           String            @unique
+  name            String            @default("")
+  password_hash   String
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  role            String            @default("admin")
+  profile_id      String?           @db.Uuid
+  profiles        profiles?         @relation(fields: [profile_id], references: [id], onUpdate: NoAction)
+  password_resets password_resets[]
+  /// Tenant. Existing code that doesn't know organisations inserts into the default (original family) organisation.
+  organization_id String            @default("00000000-0000-4000-8000-000000000001") @db.Uuid
+  /// Inside the organisation: owner | admin | employee (role = 'admin') or customer (role = 'user').
+  org_role        String            @default("admin")
+  /// Employee permissions, e.g. {customers.read, customers.write, documents.read}. Owners / admins have all.
+  permissions     String[]          @default([])
+  branch_id       String?           @db.Uuid
+  /// Platform operator (central licensing dashboard). Separate from organisation roles.
+  is_super_admin  Boolean           @default(false)
+  totp_secret     String?
+  totp_enabled    Boolean           @default(false)
+  failed_logins   Int               @default(0)
+  locked_until    DateTime?         @db.Timestamptz(6)
+  email_verified_at DateTime?       @db.Timestamptz(6)
+  last_login_at   DateTime?         @db.Timestamptz(6)
+  organization    Organization      @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  branch          Branch?           @relation(fields: [branch_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([organization_id])
+}
+
+model boarding_passes {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profile_id    String    @db.Uuid
+  trip_id       String?   @db.Uuid
+  direction     String?
+  airline       String?
+  flight_number String?
+  from_airport  String?
+  to_airport    String?
+  flight_date   DateTime? @db.Date
+  seat          String?
+  booking_ref   String?
+  notes         String?
+  file_name     String?
+  mime          String?
+  size          Int?
+  data          Bytes?
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  checkin_url   String?
+  checked_in    Boolean   @default(false)
+  profiles      profiles  @relation(fields: [profile_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  trips         trips?    @relation(fields: [trip_id], references: [id], onUpdate: NoAction)
+
+  @@index([profile_id, flight_date], map: "boarding_profile_idx")
+}
+
+model hotel_cache {
+  country    String
+  city       String
+  hotels     Json     @default("[]")
+  fetched_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([country, city])
+}
+
+model passport_documents {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profile_id      String   @db.Uuid
+  passport_number String
+  file_name       String
+  mime            String
+  size            Int
+  data            Bytes
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  page_count      Int?
+  complete        Boolean  @default(true)
+  profiles        profiles @relation(fields: [profile_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([profile_id, passport_number])
+}
+
+model passport_pages {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profile_id      String   @db.Uuid
+  passport_number String
+  page_no         Int      @db.SmallInt
+  file_name       String
+  mime            String
+  size            Int
+  data            Bytes
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  profiles        profiles @relation(fields: [profile_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([profile_id, passport_number, page_no])
+}
+
+model password_resets {
+  token_hash String    @id
+  admin_id   String    @db.Uuid
+  expires_at DateTime  @db.Timestamptz(6)
+  used_at    DateTime? @db.Timestamptz(6)
+  admins     admins    @relation(fields: [admin_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model profiles {
+  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  full_name            String
+  date_of_birth        DateTime?            @db.Date
+  sex                  String?
+  nationality          String?
+  address              String?
+  phone                String?
+  email                String?
+  passport_number      String?
+  previous_passports   String[]             @default([])
+  photo                String?
+  created_at           DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime             @default(now()) @db.Timestamptz(6)
+  national_id          String?
+  passport_issue_date  DateTime?            @db.Date
+  passport_expiry_date DateTime?            @db.Date
+  email2               String?
+  whatsapp             String?
+  phone2               String?
+  citizenship          String?
+  other_citizenship    String?
+  tin                  String?
+  admins               admins[]
+  boarding_passes      boarding_passes[]
+  passport_documents   passport_documents[]
+  passport_pages       passport_pages[]
+  stays                stays[]
+  trips                trips[]
+  visas                visas[]
+  /// Tenant: every child record (trips, visas, documents…) belongs to the organisation through its profile.
+  organization_id      String               @default("00000000-0000-4000-8000-000000000001") @db.Uuid
+  branch_id            String?              @db.Uuid
+  organization         Organization         @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+  branch               Branch?              @relation(fields: [branch_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([organization_id])
+}
+
+model restore_points {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  reason     String
+  kind       String   @default("partial")
+  created_by String   @default("")
+  records    Int      @default(0)
+  size       Int      @default(0)
+  data       Bytes
+
+  @@index([created_at(sort: Desc)], map: "restore_points_created_idx")
+}
+
+model stays {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profile_id   String    @db.Uuid
+  trip_id      String?   @db.Uuid
+  kind         String    @default("Hotel")
+  name         String
+  country_code String?   @db.Char(2)
+  city         String?
+  address      String?
+  check_in     DateTime? @db.Date
+  check_out    DateTime? @db.Date
+  booking_ref  String?
+  link         String?
+  rating       Int?      @db.SmallInt
+  notes        String?
+  file_name    String?
+  mime         String?
+  size         Int?
+  data         Bytes?
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  profiles     profiles  @relation(fields: [profile_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  trips        trips?    @relation(fields: [trip_id], references: [id], onUpdate: NoAction)
+
+  @@index([profile_id, check_in], map: "stays_profile_idx")
+}
+
+model trips {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profile_id      String            @db.Uuid
+  country_code    String            @db.Char(2)
+  city            String?
+  departure_date  DateTime          @db.Date
+  return_date     DateTime?         @db.Date
+  purpose         String            @default("")
+  passport_number String?
+  notes           String?
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  stayed_at       String?
+  stayed_address  String?
+  boarding_passes boarding_passes[]
+  stays           stays[]
+  profiles        profiles          @relation(fields: [profile_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([profile_id, departure_date], map: "trips_profile_idx")
+}
+
+model visa_document_uploads {
+  visa_id    String   @id @db.Uuid
+  file_name  String
+  mime       String
+  size       Int
+  data       Bytes
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  visas      visas    @relation(fields: [visa_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model visa_documents {
+  visa_id     String   @id @db.Uuid
+  file_name   String   @default("document")
+  mime        String
+  size        Int
+  data        Bytes
+  uploaded_at DateTime @default(now()) @db.Timestamptz(6)
+  visas       visas    @relation(fields: [visa_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model visa_pages {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  visa_id    String   @db.Uuid
+  file_name  String
+  mime       String
+  size       Int
+  data       Bytes
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  visas      visas    @relation(fields: [visa_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([visa_id, created_at], map: "visa_pages_visa_idx")
+}
+
+model visas {
+  id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profile_id            String                 @db.Uuid
+  country_code          String                 @db.Char(2)
+  visa_type             String                 @default("")
+  visa_number           String?
+  issue_date            DateTime?              @db.Date
+  expiry_date           DateTime?              @db.Date
+  travel_from           DateTime?              @db.Date
+  travel_to             DateTime?              @db.Date
+  purpose               String?
+  entries               String?
+  stay_days             Int?
+  issued_at             String?
+  passport_number       String?
+  status                String?
+  notes                 String?
+  created_at            DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime               @default(now()) @db.Timestamptz(6)
+  visa_format           String?
+  countries_travelled   String[]               @default([])
+  visa_document_uploads visa_document_uploads?
+  visa_documents        visa_documents?
+  visa_pages            visa_pages[]
+  profiles              profiles               @relation(fields: [profile_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([profile_id, issue_date], map: "visas_profile_idx")
+}
+
+// ───────────────────────── Commercial platform (Prisma-managed) ─────────────────────────
+
+/// A tenant: one family / individual, a business, or an enterprise. Data never leaves its organisation.
+model Organization {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String
+  slug       String   @unique
+  /// individual | business | enterprise
+  kind       String   @default("individual")
+  /// active | suspended (suspension blocks sign-in for its members, never deletes data)
+  status     String   @default("active")
+  /// { logoUrl, primaryColor, displayName }
+  branding   Json     @default("{}")
+  /// { locale, timeZone, currency, country }
+  settings   Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  accounts      admins[]
+  profiles      profiles[]
+  branches      Branch[]
+  licences      Licence[]
+  subscriptions Subscription[]
+  payments      Payment[]
+  auditLogs     AuditLog[]
+  apiKeys       ApiKey[]
+
+  @@map("organizations")
+}
+
+model Branch {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  accounts     admins[]
+  profiles     profiles[]
+
+  @@unique([organizationId, name])
+  @@map("branches")
+}
+
+/// Free, Personal Pro, Business Starter, Business Professional, Enterprise.
+model Plan {
+  code              String   @id
+  name              String
+  /// individual | business | enterprise
+  edition           String
+  priceMonthlyCents Int      @default(0) @map("price_monthly_cents")
+  priceYearlyCents  Int      @default(0) @map("price_yearly_cents")
+  currency          String   @default("USD")
+  /// { users, customers, devices, branches, storageMb } — null = unlimited
+  limits            Json     @default("{}")
+  features          String[] @default([])
+  paddlePriceMonthly String? @map("paddle_price_monthly")
+  paddlePriceYearly  String? @map("paddle_price_yearly")
+  active            Boolean  @default(true)
+  sortOrder         Int      @default(0) @map("sort_order")
+
+  licences      Licence[]
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+/// A licence key. Only a hash of the key is stored (shown once when created).
+model Licence {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  keyHash        String    @unique @map("key_hash")
+  /// Last characters of the key, to recognise it in lists.
+  keyHint        String    @map("key_hint")
+  organizationId String?   @map("organization_id") @db.Uuid
+  planCode       String    @map("plan_code")
+  /// unused | active | suspended | cancelled | expired
+  status         String    @default("unused")
+  /// Overrides of the plan limits (null = plan value).
+  maxUsers       Int?      @map("max_users")
+  maxCustomers   Int?      @map("max_customers")
+  maxDevices     Int?      @map("max_devices")
+  startsAt       DateTime? @map("starts_at") @db.Timestamptz(6)
+  /// null = never expires
+  expiresAt      DateTime? @map("expires_at") @db.Timestamptz(6)
+  activatedAt    DateTime? @map("activated_at") @db.Timestamptz(6)
+  suspendedReason String?  @map("suspended_reason")
+  /// Set when the licence comes from a paid subscription.
+  subscriptionId String?   @map("subscription_id") @db.Uuid
+  notes          String?
+  createdBy      String?   @map("created_by")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization?       @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  plan         Plan                @relation(fields: [planCode], references: [code])
+  subscription Subscription?       @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  activations  LicenceActivation[]
+  events       LicenceEvent[]
+
+  @@index([organizationId])
+  @@map("licences")
+}
+
+/// A device (browser / installed app) using a licence. Revoking frees the slot.
+model LicenceActivation {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  licenceId  String    @map("licence_id") @db.Uuid
+  /// Hash of the device's random id.
+  deviceHash String    @map("device_hash")
+  deviceName String    @default("") @map("device_name")
+  platform   String    @default("")
+  accountId  String?   @map("account_id") @db.Uuid
+  firstSeen  DateTime  @default(now()) @map("first_seen") @db.Timestamptz(6)
+  lastSeen   DateTime  @default(now()) @map("last_seen") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  licence Licence @relation(fields: [licenceId], references: [id], onDelete: Cascade)
+
+  @@unique([licenceId, deviceHash])
+  @@map("licence_activations")
+}
+
+/// Licence history: created, activated, renewed, suspended, resumed, cancelled, transferred, expired, device events.
+model LicenceEvent {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  licenceId String   @map("licence_id") @db.Uuid
+  type      String
+  detail    Json     @default("{}")
+  actor     String   @default("")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  licence Licence @relation(fields: [licenceId], references: [id], onDelete: Cascade)
+
+  @@index([licenceId, createdAt])
+  @@map("licence_events")
+}
+
+/// A paid subscription at the payment provider (Paddle). Updated only from verified webhooks.
+model Subscription {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String    @map("organization_id") @db.Uuid
+  planCode               String    @map("plan_code")
+  /// month | year
+  interval               String
+  /// trialing | active | past_due | paused | canceled
+  status                 String
+  provider               String    @default("paddle")
+  providerSubscriptionId String    @unique @map("provider_subscription_id")
+  providerCustomerId     String?   @map("provider_customer_id")
+  currentPeriodStart     DateTime? @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd       DateTime? @map("current_period_end") @db.Timestamptz(6)
+  cancelAtPeriodEnd      Boolean   @default(false) @map("cancel_at_period_end")
+  canceledAt             DateTime? @map("canceled_at") @db.Timestamptz(6)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  plan         Plan         @relation(fields: [planCode], references: [code])
+  licences     Licence[]
+  payments     Payment[]
+
+  @@map("subscriptions")
+}
+
+/// A completed (or refunded) payment = an invoice. Created only from verified provider webhooks.
+model Payment {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  subscriptionId        String?   @map("subscription_id") @db.Uuid
+  provider              String    @default("paddle")
+  providerTransactionId String    @unique @map("provider_transaction_id")
+  invoiceNumber         String?   @map("invoice_number")
+  amountCents           Int       @map("amount_cents")
+  currency              String
+  /// completed | refunded | partially_refunded | failed
+  status                String
+  refundedCents         Int       @default(0) @map("refunded_cents")
+  paidAt                DateTime? @map("paid_at") @db.Timestamptz(6)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization  @relation(fields: [organizationId], references: [id])
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@map("payments")
+}
+
+/// Every webhook received, once (idempotency) — kept for auditing.
+model WebhookEvent {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider    String
+  eventId     String    @map("event_id")
+  type        String
+  payload     Json
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
+  error       String?
+
+  @@unique([provider, eventId])
+  @@map("webhook_events")
+}
+
+/// Who did what, when — security-relevant and data-changing actions.
+model AuditLog {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  actorId        String?  @map("actor_id") @db.Uuid
+  actorEmail     String   @default("") @map("actor_email")
+  action         String
+  targetType     String?  @map("target_type")
+  targetId       String?  @map("target_id")
+  ip             String?
+  userAgent      String?  @map("user_agent")
+  detail         Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}
+
+/// API keys for enterprise integrations (hash stored; shown once).
+model ApiKey {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String
+  keyHash        String    @unique @map("key_hash")
+  keyHint        String    @map("key_hint")
+  scopes         String[]  @default([])
+  createdBy      String?   @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt     DateTime? @map("last_used_at") @db.Timestamptz(6)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("api_keys")
+}
+
+/// Versioned legal documents (EULA, terms, privacy…). Templates need legal review before commercial use.
+model LegalDocument {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind               String
+  version            Int
+  title              String
+  body               String
+  requiresAcceptance Boolean   @default(false) @map("requires_acceptance")
+  publishedAt        DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  acceptances LegalAcceptance[]
+
+  @@unique([kind, version])
+  @@map("legal_documents")
+}
+
+model LegalAcceptance {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  documentId String   @map("document_id") @db.Uuid
+  accountId  String   @map("account_id") @db.Uuid
+  acceptedAt DateTime @default(now()) @map("accepted_at") @db.Timestamptz(6)
+  ip         String?
+
+  document LegalDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, accountId])
+  @@map("legal_acceptances")
+}
+
+/// Fixed-window rate limiting that works across serverless instances.
+model RateLimit {
+  key         String   @id
+  windowStart DateTime @map("window_start") @db.Timestamptz(6)
+  count       Int      @default(0)
+
+  @@map("rate_limits")
+}

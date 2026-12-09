@@ -377,7 +377,8 @@ export function RecordForm({
     }
   }
 
-  const PartButton = ({ part, label }: { part: "card" | "record"; label: string }) => (
+  // A plain function (not a component), so it is not re-created as a new component on every render.
+  const partButton = (part: "card" | "record", label: string) => (
     <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
       <button type="button" onClick={() => savePart(part)} disabled={partSaving !== null} className="btn btn-primary !px-6 !py-3">
         {partSaving === part ? "Saving…" : label}
@@ -494,7 +495,7 @@ export function RecordForm({
           </div>
           {updateId && (
             <div className="mt-6">
-              <PartButton part="card" label="Save travel card" />
+              {partButton("card", "Save travel card")}
             </div>
           )}
           </div>
@@ -835,7 +836,7 @@ export function RecordForm({
         </div>
         {updateId ? (
           <div className="px-6 pb-6">
-            <PartButton part="record" label="💾 Save immigration record" />
+            {partButton("record", "💾 Save immigration record")}
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-3 border-t border-line px-6 py-5">
