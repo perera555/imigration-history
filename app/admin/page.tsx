@@ -83,9 +83,14 @@ async function OwnerLinks() {
         </Link>
       )}
       {hasPermission(session, "settings.manage") && (
-        <Link href="/admin/settings" className="btn btn-ghost">
-          ⚙️ Settings
-        </Link>
+        <>
+          <Link href="/admin/branches" className="btn btn-ghost">
+            🏬 Branches
+          </Link>
+          <Link href="/admin/settings" className="btn btn-ghost">
+            ⚙️ Settings
+          </Link>
+        </>
       )}
       {session.isSuperAdmin && (
         <>

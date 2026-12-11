@@ -101,7 +101,18 @@ Started: 2026-12-09.
 - /admin/reports (reports.read): totals, passports/visas expiring in 90 days, trips per month (12 months),
   top countries; organisation-scoped. Verified: tests/reports.e2e.mjs (12 checks), lint, build.
 
+## Phase 8a (done): branches
+- /admin/branches (settings.manage): add/remove branches within the plan's branch limit (Starter 1,
+  Professional 3, Enterprise unlimited; the plan limit decides, since only Enterprise lists the "branches"
+  feature), assign staff to a branch, staff/customer counts. Verified: tests/branches.e2e.mjs (11 checks).
+- BUG FIXED: the Prisma pg adapter dropped the zone offset on timestamptz reads, shifting dates by the
+  database's TimeZone (local DB is Asia/Colombo: +5h30). lib/prisma.ts now runs sessions in UTC. Neon
+  runs in UTC so production was not affected. Licence dates written by Prisma locally before this fix
+  may be 5h30 off (local test data only). Re-verified licensing, security, isolation, settings, reports.
+
 ## Next task (small phases, push after each)
+- 8b: customers in branches (assign on the record, filter the list / reports by branch).
+- 8c: API keys (Enterprise "api" feature).
 - 7c (done): organisation name/logo/colour on the immigration PDF (header + footer); family PDF unchanged.
   Verified by generating both PDFs and extracting their text. 7d: customer invite by email (needs Resend, phase 11).
 - Then phases 8-16 as listed.

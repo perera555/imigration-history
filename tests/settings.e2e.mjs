@@ -79,7 +79,7 @@ try {
   await page.goto(`${BASE}/admin/settings`, { waitUntil: "networkidle0" });
   await (await page.$("input[name=logo]")).uploadFile(evil);
   await page.click("form button[type=submit]");
-  await page.waitForFunction(() => document.body.innerText.includes("SVG"), { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => document.body.innerText.includes("contains scripts"), { timeout: 15000 }).catch(() => {});
   check((await text(page)).includes("contains scripts"), "scripted SVG refused");
   const [after] = await sql`select branding from organizations where id = ${orgId}`;
   check(String(after.branding.logoUrl).startsWith("data:image/png"), "logo unchanged after refusal");
