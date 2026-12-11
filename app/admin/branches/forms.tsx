@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { SubmitButton } from "@/components/SubmitButton";
-import { assignAccountBranch, createBranch } from "@/lib/branch-actions";
+import { assignAccountBranch, assignProfileBranch, createBranch } from "@/lib/branch-actions";
 
 export function AddBranchForm() {
   const [state, action] = useActionState(createBranch, undefined);
@@ -19,9 +19,17 @@ export function AddBranchForm() {
   );
 }
 
-export function AccountBranchSelect({ accountId, branchId, branches }: { accountId: string; branchId: string | null; branches: { id: string; name: string }[] }) {
+export function AccountBranchSelect({ accountId, ...rest }: { accountId: string; branchId: string | null; branches: { id: string; name: string }[] }) {
+  return <BranchSelect action={assignAccountBranch.bind(null, accountId)} {...rest} />;
+}
+
+export function ProfileBranchSelect({ profileId, ...rest }: { profileId: string; branchId: string | null; branches: { id: string; name: string }[] }) {
+  return <BranchSelect action={assignProfileBranch.bind(null, profileId)} {...rest} />;
+}
+
+function BranchSelect({ action, branchId, branches }: { action: (form: FormData) => Promise<void>; branchId: string | null; branches: { id: string; name: string }[] }) {
   return (
-    <form action={assignAccountBranch.bind(null, accountId)} className="flex items-center gap-2">
+    <form action={action} className="flex items-center gap-2">
       <select name="branchId" defaultValue={branchId ?? ""} className="field py-1.5" aria-label="Branch" onChange={(e) => e.currentTarget.form?.requestSubmit()}>
         <option value="">No branch</option>
         {branches.map((b) => (

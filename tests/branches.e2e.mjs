@@ -92,6 +92,20 @@ try {
   await settle();
   const [o1] = await sql`select branch_id from admins where id = ${ownerRow.id}`;
   check(o1.branch_id === null, "another organisation's branch can't be assigned");
+  // Customers in branches: assign a traveller, then filter the list by branch.
+  const [pa] = await sql`insert into profiles (full_name, organization_id) values (${"Br Alice " + tag}, ${a}) returning id`;
+  await sql`insert into profiles (full_name, organization_id) values (${"Br Bob " + tag}, ${a})`;
+  await page.goto(`${BASE}/admin`, { waitUntil: "networkidle0" });
+  await page.select(`[data-profile="Br Alice ${tag}"] select`, rows[0].id);
+  await settle();
+  const [pa1] = await sql`select branch_id from profiles where id = ${pa.id}`;
+  check(pa1.branch_id === rows[0].id, "traveller assigned to the branch");
+  await page.goto(`${BASE}/admin?branch=${rows[0].id}`, { waitUntil: "networkidle0" });
+  const tb = await text(page);
+  check(tb.includes("Br Alice " + tag) && !tb.includes("Br Bob " + tag), "branch filter shows only that branch");
+  await page.goto(`${BASE}/admin?branch=none`, { waitUntil: "networkidle0" });
+  const tn = await text(page);
+  check(tn.includes("Br Bob " + tag) && !tn.includes("Br Alice " + tag), "'No branch' filter works");
   await ctx.close();
 
   const ctx2 = await browser.createBrowserContext();
@@ -112,6 +126,7 @@ try {
   await browser.close();
   await sql`delete from rate_limits where key like ${"%" + tag + "%"}`;
   for (const id of orgs) {
+    await sql`delete from profiles where organization_id = ${id}`;
     await sql`delete from licences where organization_id = ${id}`;
     await sql`delete from audit_logs where organization_id = ${id}`;
     await sql`delete from admins where organization_id = ${id}`;

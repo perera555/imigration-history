@@ -57,6 +57,7 @@ export type ProfileSummary = Pick<
   firstTrip: string | null;
   lastTrip: string | null;
   lastUpdated: string;
+  branchId: string | null;
 };
 
 export type CountryGroup = {
@@ -69,11 +70,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (id: string) => UUID.test(id);
 
 /** Travellers of one organisation only (tenant isolation). */
-export async function listProfiles(organizationId: string): Promise<ProfileSummary[]> {
+/** The organisation's travellers; with `branchId`, only that branch ("none" = without a branch). */
+export async function listProfiles(organizationId: string, branchId?: string): Promise<ProfileSummary[]> {
   if (!isUuid(organizationId)) return [];
+  const branch = branchId && (branchId === "none" || isUuid(branchId)) ? branchId : null;
   const sql = await getDb();
   return sql<ProfileSummary[]>`
-    select p.id, p.full_name, p.photo, p.passport_number, p.nationality,
+    select p.id, p.full_name, p.photo, p.passport_number, p.nationality, p.branch_id,
            count(t.id)::int as trip_count,
            count(distinct t.country_code)::int as country_count,
            min(t.departure_date)::text as first_trip,
@@ -82,6 +85,7 @@ export async function listProfiles(organizationId: string): Promise<ProfileSumma
     from profiles p
     left join trips t on t.profile_id = p.id
     where p.organization_id = ${organizationId}
+      and (${branch}::text is null or (${branch} = 'none' and p.branch_id is null) or p.branch_id::text = ${branch})
     group by p.id
     order by p.full_name`;
 }

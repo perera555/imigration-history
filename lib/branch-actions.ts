@@ -53,3 +53,14 @@ export async function assignAccountBranch(accountId: string, form: FormData) {
   await audit(session, "branch.account_assigned", { type: "account", id: accountId }, { branchId: branchId || null });
   refresh();
 }
+
+/** Puts a traveller record in a branch (or none). Needs "customers.write"; both must be in the caller's organisation. */
+export async function assignProfileBranch(profileId: string, form: FormData) {
+  const session = await requireAdmin();
+  if (!hasPermission(session, "customers.write") || !isUuid(profileId)) return;
+  const branchId = String(form.get("branchId") ?? "");
+  if (branchId && !(isUuid(branchId) && (await prisma().branch.findFirst({ where: { id: branchId, organizationId: session.organizationId } })))) return;
+  const { count } = await prisma().profiles.updateMany({ where: { id: profileId, organization_id: session.organizationId }, data: { branch_id: branchId || null } });
+  if (count) await audit(session, "branch.customer_assigned", { type: "profile", id: profileId }, { branchId: branchId || null });
+  refresh();
+}

@@ -9,10 +9,12 @@ import { UpdateButton } from "@/components/UpdateButton";
 import { AppUpdatePanel } from "@/components/AppUpdatePanel";
 import { OrgBadge } from "@/components/OrgBadge";
 import { getBranding } from "@/lib/branding";
+import { prisma } from "@/lib/prisma";
+import { ProfileBranchSelect } from "./branches/forms";
 
 export const metadata: Metadata = { title: "Admin" };
 
-export default function AdminPage() {
+export default function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
     <div className="space-y-8">
       <AppUpdatePanel />
@@ -44,7 +46,7 @@ export default function AdminPage() {
         </div>
       </div>
       <Suspense fallback={<div className="panel h-48 animate-pulse" />}>
-        <ProfileTable />
+        <ProfileTable searchParams={searchParams} />
       </Suspense>
     </div>
   );
@@ -106,14 +108,34 @@ async function OwnerLinks() {
   );
 }
 
-async function ProfileTable() {
+async function ProfileTable({ searchParams }: { searchParams: PageProps<"/admin">["searchParams"] }) {
   const session = await requireAdmin();
+  const branchParam = (await searchParams).branch;
+  const selected = typeof branchParam === "string" ? branchParam : "";
+  const branches = await prisma().branch.findMany({ where: { organizationId: session.organizationId }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   // Employees without "see customers" get an empty list.
-  const profiles = hasPermission(session, "customers.read") ? await listProfiles(session.organizationId) : [];
+  const profiles = hasPermission(session, "customers.read") ? await listProfiles(session.organizationId, selected || undefined) : [];
+  const canAssign = branches.length > 0 && hasPermission(session, "customers.write");
+  const filter = branches.length > 0 && (
+    <nav className="flex flex-wrap gap-2 text-sm" aria-label="Filter by branch">
+      {[{ id: "", name: "All branches" }, ...branches, { id: "none", name: "No branch" }].map((b) => (
+        <Link key={b.id} href={b.id ? `/admin?branch=${b.id}` : "/admin"} className={`btn ${selected === b.id ? "btn-primary" : "btn-ghost"}`} data-branch-filter={b.name}>
+          {b.name}
+        </Link>
+      ))}
+    </nav>
+  );
   if (!profiles.length) {
-    return <div className="panel p-10 text-center text-ink-soft">No profiles yet — create one to get started.</div>;
+    return (
+      <div className="space-y-4">
+        {filter}
+        <div className="panel p-10 text-center text-ink-soft">{selected ? "No travellers in this branch." : "No profiles yet — create one to get started."}</div>
+      </div>
+    );
   }
   return (
+    <div className="space-y-4">
+    {filter}
     <div className="panel divide-y divide-line">
       {profiles.map((p) => (
         <div key={p.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
@@ -130,7 +152,8 @@ async function ProfileTable() {
               {p.countryCount} countries
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2" data-profile={p.fullName}>
+            {canAssign && <ProfileBranchSelect profileId={p.id} branchId={p.branchId} branches={branches} />}
             <Link href={`/profiles/${p.id}`} className="btn btn-ghost">
               View
             </Link>
@@ -150,6 +173,7 @@ async function ProfileTable() {
           </div>
         </div>
       ))}
+    </div>
     </div>
   );
 }
