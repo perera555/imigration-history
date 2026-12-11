@@ -77,6 +77,11 @@ async function OwnerLinks() {
           </Link>
         </>
       )}
+      {hasPermission(session, "reports.read") && (
+        <Link href="/admin/reports" className="btn btn-ghost">
+          📊 Reports
+        </Link>
+      )}
       {hasPermission(session, "settings.manage") && (
         <Link href="/admin/settings" className="btn btn-ghost">
           ⚙️ Settings

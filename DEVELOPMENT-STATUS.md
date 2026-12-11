@@ -97,7 +97,10 @@ Started: 2026-12-09.
   max 200 KB, scripted SVG refused); badge on the admin panel. Password change moved to /account/security.
 - Verified: tsc, lint (0 errors), 15 unit tests, isolation e2e, new tests/settings.e2e.mjs (12 checks), build.
 
+## Phase 7b (done): business reports
+- /admin/reports (reports.read): totals, passports/visas expiring in 90 days, trips per month (12 months),
+  top countries; organisation-scoped. Verified: tests/reports.e2e.mjs (12 checks), lint, build.
+
 ## Next task (small phases, push after each)
-- 7b: /admin/reports (reports.read): customers, visas/passports expiring, trips per month, top countries.
 - 7c: organisation branding on PDFs. 7d: customer invite by email (needs Resend, phase 11).
 - Then phases 8-16 as listed.

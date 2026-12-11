@@ -3,7 +3,7 @@ import { SESSION_COOKIE, readSessionToken } from "@/lib/session-token";
 
 // Admin-only areas send signed-out visitors to the admin sign-in; everything else
 // (a user's own account and record forms) goes to the normal sign-in with "Create account".
-const ADMIN_ONLY = ["/admin", "/admin/admins", "/admin/guide", "/admin/licence", "/admin/billing", "/admin/audit", "/admin/settings", "/platform"];
+const ADMIN_ONLY = ["/admin", "/admin/admins", "/admin/guide", "/admin/licence", "/admin/billing", "/admin/audit", "/admin/settings", "/admin/reports", "/platform"];
 
 export async function proxy(request: NextRequest) {
   const session = await readSessionToken(request.cookies.get(SESSION_COOKIE)?.value);
