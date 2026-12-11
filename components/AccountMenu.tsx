@@ -93,6 +93,7 @@ export function AccountMenu({ name, email, role, photo, profileId, canManageOrg 
                 <Link href="/admin/import" className={item}>➕ New travel record</Link>
                 <Link href="/admin/admins" className={item}>👥 Admins &amp; users</Link>
                 {canManageOrg && <Link href="/admin/licence" className={item}>🔐 Licence &amp; devices</Link>}
+                {canManageOrg && <Link href="/admin/billing" className={item}>💳 Billing &amp; invoices</Link>}
                 {isSuperAdmin && <Link href="/platform" className={item}>🏢 Platform &amp; licences</Link>}
                 {isSuperAdmin && <Link href="/admin/recovery" className={item}>🛟 Backup &amp; recovery</Link>}
                 <Link href="/admin#app-update" className={item}>📲 App update</Link>

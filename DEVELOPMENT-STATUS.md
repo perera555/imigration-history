@@ -41,7 +41,14 @@ Started: 2026-12-09.
       free place); limits on adding profiles and accounts; read-only when a licence lapses.
       Test: `tests/licensing.e2e.mjs` (20 browser checks, PUPPETEER / BROWSER env vars) — all pass.
       Device limit is enforced in the app UI + API (commercial control, not a security boundary).
-- [ ] 5. Subscriptions & payments (Paddle): checkout, webhooks (verified signatures), invoices, refunds.
+- [x] 5. Paddle (code complete, INACTIVE until credentials): `lib/paddle-core.ts` (signature check with 5-min
+      replay window, event mapping), `lib/paddle.ts` (API client, idempotent event processing),
+      `/api/paddle/webhook`, `lib/billing-actions.ts` (cancel at period end, customer portal, refunds,
+      plan prices + Paddle price ids), `/pricing` (monthly / yearly, Paddle.js checkout), `/admin/billing`
+      (subscription, invoices, PDF via `/api/billing/invoice/[id]`), Platform: plans & payments with refunds.
+      Licence follows the subscription (active → period end +1 day, past due +7 days grace, paused →
+      suspended, canceled → cancelled = read-only, data kept). Tests: `tests/paddle-core.test.ts` (5 unit),
+      `tests/paddle-webhook.e2e.mjs` (17 checks; local app started with a TEST webhook secret) — all pass.
 - [ ] 6. Security: 2FA (TOTP), rate limiting, lockout, audit log, session list.
 - [ ] 7. Business edition: employees, permissions, customer management, customer portal, branding.
 - [ ] 8. Enterprise: branches, central reporting, API keys.
@@ -55,7 +62,10 @@ Started: 2026-12-09.
 - [ ] 16. Documentation set.
 
 ## External requirements (owner action needed)
-- Paddle account + API key, client token, webhook secret, price IDs.
+- Paddle: account (sandbox first), then set in Vercel: PADDLE_ENV (sandbox|production), PADDLE_API_KEY,
+  PADDLE_WEBHOOK_SECRET, NEXT_PUBLIC_PADDLE_CLIENT_TOKEN; create products/prices in Paddle and paste the
+  price ids on /platform; notification destination URL = <APP_URL>/api/paddle/webhook with events
+  subscription.*, transaction.completed, adjustment.created, adjustment.updated.
 - Resend: verified sending domain (`EMAIL_FROM`) for account / expiry emails.
 - Custom domain (owner is setting it up in Vercel + Cloudflare; then set APP_URL).
 - Legal templates need review by a lawyer before commercial release.
@@ -70,7 +80,7 @@ Started: 2026-12-09.
   per-profile sharing switch later.
 
 ## Next task
-Phase 5: Paddle — `lib/paddle.ts` (API client, webhook signature check), `/api/paddle/webhook`
-(idempotent via webhook_events; subscription.* → subscriptions + licence; transaction.completed → payments;
-adjustments → refunds), pricing page + checkout (Paddle.js), billing page for organisations (subscription,
-invoices, cancel). Inactive until PADDLE_* env vars exist.
+Phase 6: Security — TOTP two-factor authentication (enrol with QR, backup codes, required for super-admin
+option), login rate limiting + account lockout (rate_limits table, failed_logins / locked_until columns),
+audit log viewer (/admin/audit, organisation-scoped; platform-wide for super-admin), audit calls on sign-in,
+password changes, deletes, exports; security headers (CSP etc.) in next.config.ts.

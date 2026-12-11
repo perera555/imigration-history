@@ -10,6 +10,7 @@ import {
   transferLicenceAction,
   type LicenceFormState,
 } from "@/lib/licence-actions";
+import { savePlanAction } from "@/lib/billing-actions";
 
 type Option = { value: string; label: string };
 
@@ -180,6 +181,49 @@ export function TransferForm({ licenceId, organizations }: { licenceId: string; 
         Transfer
       </SubmitButton>
       <Result state={state} />
+    </form>
+  );
+}
+
+/** Prices and the Paddle price ids of one plan (the price id decides the plan of a paid subscription). */
+export function PlanForm({
+  code,
+  monthly,
+  yearly,
+  paddleMonthly,
+  paddleYearly,
+}: {
+  code: string;
+  monthly: number;
+  yearly: number;
+  paddleMonthly: string;
+  paddleYearly: string;
+}) {
+  const [state, action] = useActionState(savePlanAction.bind(null, code), undefined);
+  return (
+    <form action={action} className="grid gap-3 sm:grid-cols-[repeat(4,minmax(0,1fr))_auto] sm:items-end">
+      <label>
+        <span className="field-label">Monthly (USD)</span>
+        <input name="priceMonthly" defaultValue={monthly / 100} inputMode="decimal" className="field" />
+      </label>
+      <label>
+        <span className="field-label">Yearly (USD)</span>
+        <input name="priceYearly" defaultValue={yearly / 100} inputMode="decimal" className="field" />
+      </label>
+      <label>
+        <span className="field-label">Paddle monthly price id</span>
+        <input name="paddlePriceMonthly" defaultValue={paddleMonthly} className="field font-mono" placeholder="pri_…" spellCheck={false} />
+      </label>
+      <label>
+        <span className="field-label">Paddle yearly price id</span>
+        <input name="paddlePriceYearly" defaultValue={paddleYearly} className="field font-mono" placeholder="pri_…" spellCheck={false} />
+      </label>
+      <SubmitButton className="btn btn-ghost" pendingText="Saving…">
+        Save
+      </SubmitButton>
+      {(state?.error || state?.ok) && (
+        <p className={`text-sm font-medium sm:col-span-5 ${state.error ? "text-danger" : "text-ok"}`}>{state.error ?? `✓ ${state.ok}`}</p>
+      )}
     </form>
   );
 }

@@ -6,7 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { getEntitlement } from "@/lib/licensing";
 import { setOrganizationStatusAction } from "@/lib/licence-actions";
 import { ConfirmButton } from "@/components/SubmitButton";
-import { CreateLicenceForm, CreateOrganizationForm } from "./forms";
+import { CreateLicenceForm, CreateOrganizationForm, PlanForm } from "./forms";
+import { refundPaymentAction } from "@/lib/billing-actions";
 import { LicenceStatus, money, shortDate } from "./ui";
 
 export const metadata: Metadata = { title: "Platform" };
@@ -36,7 +37,7 @@ export default function PlatformPage() {
 async function Platform() {
   const session = await requireSuperAdmin();
   const db = prisma();
-  const [orgs, licences, plans, payments] = await Promise.all([
+  const [orgs, licences, plans, payments, recentPayments] = await Promise.all([
     db.organization.findMany({
       orderBy: { createdAt: "asc" },
       include: { _count: { select: { accounts: true, profiles: true } } },
@@ -48,6 +49,7 @@ async function Platform() {
     }),
     db.plan.findMany({ orderBy: { sortOrder: "asc" } }),
     db.payment.aggregate({ _sum: { amountCents: true, refundedCents: true }, where: { status: { in: ["completed", "partially_refunded"] } } }),
+    db.payment.findMany({ orderBy: { createdAt: "desc" }, take: 50, include: { organization: { select: { name: true } } } }),
   ]);
   const entitlements = new Map(await Promise.all(orgs.map(async (o) => [o.id, await getEntitlement(o.id)] as const)));
   const count = (s: string) => licences.filter((l) => l.status === s).length;
@@ -197,38 +199,82 @@ async function Platform() {
 
       <section className="panel overflow-hidden">
         <div className="border-b border-line px-6 py-4">
-          <h2 className="font-serif text-xl font-bold text-navy">Plans</h2>
-          <p className="text-sm text-ink-soft">Empty limit = unlimited. Prices are starting values; Paddle prices are linked when Paddle is set up.</p>
+          <h2 className="font-serif text-xl font-bold text-navy">Plans & Paddle prices</h2>
+          <p className="text-sm text-ink-soft">
+            Prices shown on the Pricing page. Create the products and prices in Paddle, then paste each price id (pri_…) here: a paid subscription gets the plan whose price id it uses.
+          </p>
+        </div>
+        <div className="divide-y divide-line">
+          {plans.map((p) => {
+            const l = (p.limits ?? {}) as Record<string, number | null>;
+            const show = (v: number | null | undefined) => (v === null || v === undefined ? "unlimited" : v);
+            return (
+              <div key={p.code} className="space-y-3 px-6 py-4">
+                <p className="text-sm">
+                  <b className="text-navy">{p.name}</b>{" "}
+                  <span className="text-ink-soft">
+                    · {show(l.users)} accounts · {show(l.customers)} travellers · {show(l.devices)} devices
+                  </span>
+                </p>
+                {p.code !== "free" && (
+                  <PlanForm
+                    code={p.code}
+                    monthly={p.priceMonthlyCents}
+                    yearly={p.priceYearlyCents}
+                    paddleMonthly={p.paddlePriceMonthly ?? ""}
+                    paddleYearly={p.paddlePriceYearly ?? ""}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="panel overflow-hidden">
+        <div className="border-b border-line px-6 py-4">
+          <h2 className="font-serif text-xl font-bold text-navy">Payments</h2>
+          <p className="text-sm text-ink-soft">Recorded only from Paddle&apos;s signed notifications. A refund is done in Paddle; the payment updates when Paddle confirms it.</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-paper/60 text-left text-xs uppercase tracking-wider text-ink-soft">
               <tr>
-                <th className="px-4 py-2">Plan</th>
-                <th className="px-4 py-2">Monthly</th>
-                <th className="px-4 py-2">Yearly</th>
-                <th className="px-4 py-2">Accounts</th>
-                <th className="px-4 py-2">Travellers</th>
-                <th className="px-4 py-2">Devices</th>
-                <th className="px-4 py-2">Paddle</th>
+                <th className="px-4 py-2">Date</th>
+                <th className="px-4 py-2">Organisation</th>
+                <th className="px-4 py-2">Invoice</th>
+                <th className="px-4 py-2">Amount</th>
+                <th className="px-4 py-2">Status</th>
+                <th className="px-4 py-2" />
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {plans.map((p) => {
-                const l = (p.limits ?? {}) as Record<string, number | null>;
-                const show = (v: number | null | undefined) => (v === null || v === undefined ? "∞" : v);
-                return (
-                  <tr key={p.code}>
-                    <td className="px-4 py-2 font-semibold">{p.name}</td>
-                    <td className="px-4 py-2">{money(p.priceMonthlyCents, p.currency)}</td>
-                    <td className="px-4 py-2">{money(p.priceYearlyCents, p.currency)}</td>
-                    <td className="px-4 py-2">{show(l.users)}</td>
-                    <td className="px-4 py-2">{show(l.customers)}</td>
-                    <td className="px-4 py-2">{show(l.devices)}</td>
-                    <td className="px-4 py-2">{p.paddlePriceMonthly ? "linked" : <span className="text-ink-soft">not linked</span>}</td>
-                  </tr>
-                );
-              })}
+              {recentPayments.map((p) => (
+                <tr key={p.id}>
+                  <td className="px-4 py-2">{shortDate(p.paidAt ?? p.createdAt)}</td>
+                  <td className="px-4 py-2">{p.organization.name}</td>
+                  <td className="px-4 py-2 font-mono">{p.invoiceNumber ?? "—"}</td>
+                  <td className="px-4 py-2">{money(p.amountCents, p.currency)}</td>
+                  <td className="px-4 py-2 capitalize">{p.status.replace("_", " ")}</td>
+                  <td className="px-4 py-2 text-right">
+                    {p.status !== "refunded" && (
+                      <form action={refundPaymentAction.bind(null, p.id)} className="flex justify-end gap-2">
+                        <input name="reason" className="field w-40 py-1! text-xs" placeholder="Reason" />
+                        <ConfirmButton message="Refund this payment in full through Paddle?" className="btn btn-danger py-1! text-xs">
+                          Refund
+                        </ConfirmButton>
+                      </form>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {!recentPayments.length && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-center text-ink-soft">
+                    No payments yet.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

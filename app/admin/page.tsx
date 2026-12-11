@@ -51,9 +51,14 @@ async function OwnerLinks() {
   return (
     <>
       {(session.orgRole === "owner" || session.orgRole === "admin") && (
-        <Link href="/admin/licence" className="btn btn-ghost">
-          🔐 Licence
-        </Link>
+        <>
+          <Link href="/admin/licence" className="btn btn-ghost">
+            🔐 Licence
+          </Link>
+          <Link href="/admin/billing" className="btn btn-ghost">
+            💳 Billing
+          </Link>
+        </>
       )}
       {session.isSuperAdmin && (
         <>
