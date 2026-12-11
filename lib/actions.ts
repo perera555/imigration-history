@@ -1,6 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { ensureFirstAdmin, getDb } from "./db";
@@ -11,6 +11,7 @@ import {
   createSession,
   requireAdminForProfile,
   requireOrgAdmin,
+  getSession,
   deleteSession,
   requireAdmin,
   requireAuth,
@@ -20,6 +21,11 @@ import { hashPassword, newResetToken, sha256, validatePassword, verifyPassword }
 import { sendEmail } from "./email";
 import { saveRestorePoint } from "./backup";
 import { flash } from "./flash";
+import { audit } from "./audit";
+import { allow, clientIp, resetLimit } from "./rate-limit";
+import { MFA_COOKIE, readMfaToken, signMfaToken } from "./session-token";
+import { open as openSecret } from "./secret-box";
+import { hashBackupCode, verifyTotp } from "./totp";
 import { DEFAULT_ORGANIZATION_ID } from "./tenancy";
 import { checkLimit } from "./licensing";
 
@@ -40,20 +46,95 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DUMMY_HASH =
   "scrypt$00000000000000000000000000000000$" + "0".repeat(128);
 
-type AdminRow = { id: string; email: string; passwordHash: string; role: string; name: string };
+type AdminRow = { id: string; email: string; passwordHash: string; role: string; name: string; organizationId: string };
+
+/** Wrong passwords in a row before the account is locked for LOCK_MINUTES. */
+const MAX_FAILED_LOGINS = 5;
+const LOCK_MINUTES = 15;
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const password = String(form.get("password") ?? "");
+  const remember = form.get("remember") === "on";
   if (!email || !password) return { error: "Enter your email and password." };
+
+  // Rate limits: per address and per email (shared by every server instance).
+  const ip = clientIp(await headers());
+  if (!(await allow(`login:ip:${ip}`, 30, 15 * 60)) || !(await allow(`login:email:${email}`, 10, 15 * 60))) {
+    return { error: "Too many sign-in attempts. Please wait 15 minutes and try again." };
+  }
 
   const sql = await getDb();
   await ensureFirstAdmin(sql); // recreates the owner account if no admin exists
-  const [admin] = await sql<AdminRow[]>`select id, email, password_hash, role, name from admins where email = ${email}`;
+  const [admin] = await sql<(AdminRow & { lockedUntil: Date | null; totpEnabled: boolean })[]>`
+    select id, email, password_hash, role, name, locked_until, totp_enabled, organization_id from admins where email = ${email}`;
   const ok = await verifyPassword(password, admin?.passwordHash ?? DUMMY_HASH);
-  if (!admin || !ok) return { error: "Incorrect email or password." };
+  if (admin?.lockedUntil && admin.lockedUntil > new Date()) {
+    return { error: `This account is locked for a few minutes after too many wrong passwords. Try again after ${admin.lockedUntil.toISOString().slice(11, 16)} UTC.` };
+  }
+  if (!admin || !ok) {
+    if (admin) {
+      const [r] = await sql<{ failedLogins: number }[]>`update admins set failed_logins = failed_logins + 1 where id = ${admin.id} returning failed_logins`;
+      if (r.failedLogins >= MAX_FAILED_LOGINS) {
+        await sql`update admins set failed_logins = 0, locked_until = now() + make_interval(mins => ${LOCK_MINUTES}) where id = ${admin.id}`;
+        await audit({ adminId: admin.id, email: admin.email, organizationId: admin.organizationId }, "login.locked");
+      }
+      await audit({ adminId: admin.id, email: admin.email, organizationId: admin.organizationId }, "login.failed");
+    }
+    return { error: "Incorrect email or password." };
+  }
+  await sql`update admins set failed_logins = 0, locked_until = null where id = ${admin.id}`;
 
-  await createSession({ adminId: admin.id, email: admin.email }, form.get("remember") === "on");
+  // Two-factor accounts: the password alone isn't enough; the code is asked on the next page.
+  if (admin.totpEnabled) {
+    (await cookies()).set(MFA_COOKIE, await signMfaToken(admin.id, remember), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 300,
+    });
+    redirect("/login/verify");
+  }
+  await finishSignIn(admin, remember);
+}
+
+/** Second sign-in step: a code from the authenticator app, or a one-time backup code. */
+export async function verifyTwoFactor(_: FormState, form: FormData): Promise<FormState> {
+  const jar = await cookies();
+  const pending = await readMfaToken(jar.get(MFA_COOKIE)?.value);
+  if (!pending) return { error: "This sign-in has expired. Please sign in again." };
+  if (!(await allow(`mfa:${pending.adminId}`, 6, 5 * 60))) return { error: "Too many attempts. Please wait 5 minutes and sign in again." };
+  const code = String(form.get("code") ?? "").trim();
+  const sql = await getDb();
+  const [admin] = await sql<(AdminRow & { totpSecret: string | null; totpBackupCodes: string[] })[]>`
+    select id, email, role, name, organization_id, totp_secret, totp_backup_codes from admins where id = ${pending.adminId} and totp_enabled`;
+  if (!admin) return { error: "This sign-in has expired. Please sign in again." };
+  const secret = admin.totpSecret ? openSecret(admin.totpSecret) : null;
+  let ok = !!secret && verifyTotp(secret, code);
+  if (!ok && code.length >= 8) {
+    // A backup code works once.
+    const hash = hashBackupCode(code);
+    if (admin.totpBackupCodes.includes(hash)) {
+      await sql`update admins set totp_backup_codes = array_remove(totp_backup_codes, ${hash}) where id = ${admin.id}`;
+      await audit({ adminId: admin.id, email: admin.email, organizationId: admin.organizationId }, "login.backup_code_used");
+      ok = true;
+    }
+  }
+  if (!ok) {
+    await audit({ adminId: admin.id, email: admin.email, organizationId: admin.organizationId }, "login.2fa_failed");
+    return { error: "That code is not right. Check the time on your phone and try the newest code." };
+  }
+  jar.delete(MFA_COOKIE);
+  await finishSignIn(admin, pending.remember);
+}
+
+async function finishSignIn(admin: AdminRow, remember: boolean) {
+  const sql = await getDb();
+  await sql`update admins set last_login_at = now() where id = ${admin.id}`;
+  await resetLimit(`login:email:${admin.email}`);
+  await createSession({ adminId: admin.id, email: admin.email }, remember);
+  await audit({ adminId: admin.id, email: admin.email, organizationId: admin.organizationId }, "login.success");
   await flash(`Signed in as ${admin.name || admin.email}${admin.role === "admin" ? " (admin)" : ""}`, "info");
   redirect(admin.role === "admin" ? "/admin" : "/account");
 }
@@ -108,11 +189,16 @@ export async function changeOwnPassword(_: FormState, form: FormData): Promise<F
   const sql = await getDb();
   const [row] = await sql<{ passwordHash: string }[]>`select password_hash from admins where id = ${session.adminId}`;
   if (!row || !(await verifyPassword(current, row.passwordHash))) return { error: "Current password is incorrect." };
-  await sql`update admins set password_hash = ${await hashPassword(password)} where id = ${session.adminId}`;
-  return { ok: "Password changed." };
+  // A new password ends every other session; this device stays signed in.
+  await sql`update admins set password_hash = ${await hashPassword(password)}, session_version = session_version + 1 where id = ${session.adminId}`;
+  await createSession({ adminId: session.adminId, email: session.email }, true);
+  await audit(session, "password.changed");
+  return { ok: "Password changed. Other devices were signed out." };
 }
 
 export async function logout() {
+  const current = await getSession().catch(() => null);
+  if (current) await audit(current, "logout");
   await deleteSession();
   await flash("Signed out successfully", "info");
   redirect("/login");
@@ -233,6 +319,7 @@ export async function addAdmin(_: FormState, form: FormData): Promise<FormState>
     return true;
   });
   if (!created) return { error: "An account with that email already exists." };
+  await audit(session, "account.created", { type: "account" }, { kind });
   const what = kind === "admin" ? "Admin" : kind === "employee" ? "Employee" : "User";
   await flash(`${what} account for ${email} created successfully`);
   refresh();
@@ -247,9 +334,11 @@ export async function setAdminPassword(adminId: string, _: FormState, form: Form
   const problem = validatePassword(password);
   if (problem) return { error: problem };
   const sql = await getDb();
-  const rows = await sql`update admins set password_hash = ${await hashPassword(password)}
+  const rows = await sql`update admins set password_hash = ${await hashPassword(password)}, session_version = session_version + 1,
+      failed_logins = 0, locked_until = null
     where id = ${adminId} and organization_id = ${session.organizationId} returning id`;
   if (!rows.length) return { error: "Admin not found." };
+  await audit(session, "password.reset_by_admin", { type: "account", id: adminId });
   await flash("Password updated successfully");
   return { ok: "Password updated." };
 }
@@ -269,6 +358,7 @@ export async function deleteAdmin(adminId: string) {
     if (target.role !== "admin" || count > 1) {
       await saveRestorePoint(tx, { adminId }, "Removed an account", session.email);
       await tx`delete from admins where id = ${adminId}`;
+      await audit(session, "account.deleted", { type: "account", id: adminId });
     }
   });
   await flash("Account removed successfully");
@@ -363,6 +453,7 @@ export async function deleteProfile(id: string) {
   if (!p) return;
   await saveRestorePoint(sql, { profileId: id }, `Deleted traveller ${p.fullName || "(no name)"} (with all trips, visas, boarding passes)`, session.email);
   await sql`delete from profiles where id = ${id}`;
+  await audit(session, "profile.deleted", { type: "profile", id });
   await flash(`Record of ${p.fullName || "traveller"} deleted successfully`);
   redirect("/admin");
 }
@@ -769,6 +860,7 @@ export async function deleteTrip(tripId: string) {
   const [owner] = await sql<{ profileId: string }[]>`select profile_id from trips where id = ${tripId}`;
   if (!owner || !(await canAccessProfile(session, owner.profileId))) return;
   await saveRestorePoint(sql, { tripIds: [tripId] }, "Deleted a visit from the immigration record", session.email);
+  await audit(session, "trip.deleted", { type: "trip", id: tripId });
   const [row] = await sql<{ profileId: string }[]>`delete from trips where id = ${tripId} returning profile_id`;
   if (row) await sql`update profiles set updated_at = now() where id = ${row.profileId}`;
   await flash("Visit deleted successfully");

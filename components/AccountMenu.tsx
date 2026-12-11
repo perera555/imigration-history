@@ -94,6 +94,7 @@ export function AccountMenu({ name, email, role, photo, profileId, canManageOrg 
                 <Link href="/admin/admins" className={item}>👥 Admins &amp; users</Link>
                 {canManageOrg && <Link href="/admin/licence" className={item}>🔐 Licence &amp; devices</Link>}
                 {canManageOrg && <Link href="/admin/billing" className={item}>💳 Billing &amp; invoices</Link>}
+                {canManageOrg && <Link href="/admin/audit" className={item}>📜 Audit log</Link>}
                 {isSuperAdmin && <Link href="/platform" className={item}>🏢 Platform &amp; licences</Link>}
                 {isSuperAdmin && <Link href="/admin/recovery" className={item}>🛟 Backup &amp; recovery</Link>}
                 <Link href="/admin#app-update" className={item}>📲 App update</Link>
@@ -112,6 +113,7 @@ export function AccountMenu({ name, email, role, photo, profileId, canManageOrg 
                 <a href={`/api/profiles/${profileId}/pdf?view=1`} target="_blank" rel="noopener" className={item}>📄 View PDF</a>
               </>
             )}
+            <Link href="/account/security" className={item}>🛡️ Security &amp; two-step sign-in</Link>
             <Link href={role === "admin" ? "/admin/admins" : "/account#password"} className={item}>🔑 Change password</Link>
           </nav>
           <form action={logout} className="border-t border-line pt-1">

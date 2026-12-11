@@ -28,6 +28,10 @@ model admins {
   is_super_admin  Boolean           @default(false)
   totp_secret     String?
   totp_enabled    Boolean           @default(false)
+  /// Hashed one-time backup codes for two-factor sign-in.
+  totp_backup_codes String[]        @default([])
+  /// Increased to end every session of this account (sign out everywhere, password change).
+  session_version Int               @default(0)
   failed_logins   Int               @default(0)
   locked_until    DateTime?         @db.Timestamptz(6)
   email_verified_at DateTime?       @db.Timestamptz(6)

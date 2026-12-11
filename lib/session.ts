@@ -24,7 +24,10 @@ export type Account = SessionPayload & {
 const ORG_ROLES = ["owner", "admin", "employee", "customer"] as const;
 
 export async function createSession(session: SessionPayload, remember = false) {
-  const token = await signSession(session, remember ? REMEMBER_AGE : SHORT_AGE);
+  // The session carries the account's current session_version: raising it ends every session.
+  const sql = await getDb();
+  const [row] = await sql<{ sessionVersion: number }[]>`select session_version from admins where id = ${session.adminId}`;
+  const token = await signSession({ ...session, ver: row?.sessionVersion ?? 0 }, remember ? REMEMBER_AGE : SHORT_AGE);
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -54,13 +57,16 @@ export async function getSession(): Promise<Account | null> {
       permissions: string[];
       isSuperAdmin: boolean;
       orgStatus: string;
+      sessionVersion: number;
     }[]
   >`
     select a.role, a.profile_id, a.name, a.email, a.organization_id, a.org_role, a.permissions, a.is_super_admin,
-           o.status as org_status
+           a.session_version, o.status as org_status
     from admins a join organizations o on o.id = a.organization_id
     where a.id = ${session.adminId}`;
   if (!row) return null;
+  // Ended by "sign out everywhere" or a password change on another device.
+  if ((session.ver ?? 0) !== row.sessionVersion) return null;
   // A suspended organisation can't be used (its data is kept). The platform operator is never locked out.
   if (row.orgStatus !== "active" && !row.isSuperAdmin) return null;
   const role = row.role === "user" ? "user" : "admin";
@@ -68,6 +74,7 @@ export async function getSession(): Promise<Account | null> {
   return {
     adminId: session.adminId,
     email: row.email,
+    ver: row.sessionVersion,
     name: row.name,
     role,
     profileId: row.profileId,

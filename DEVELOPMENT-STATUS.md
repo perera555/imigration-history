@@ -49,7 +49,13 @@ Started: 2026-12-09.
       Licence follows the subscription (active → period end +1 day, past due +7 days grace, paused →
       suspended, canceled → cancelled = read-only, data kept). Tests: `tests/paddle-core.test.ts` (5 unit),
       `tests/paddle-webhook.e2e.mjs` (17 checks; local app started with a TEST webhook secret) — all pass.
-- [ ] 6. Security: 2FA (TOTP), rate limiting, lockout, audit log, session list.
+- [x] 6. Security: migration `2_security` (totp_backup_codes, session_version). Login rate limits (30/IP,
+      10/email per 15 min, `lib/rate-limit.ts`), lockout 15 min after 5 wrong passwords, two-step sign-in
+      (`lib/totp.ts` RFC 6238, secret encrypted with `lib/secret-box.ts` AES-256-GCM, 10 hashed backup codes,
+      `/login/verify`, `/account/security`), sign out everywhere + password change ends other sessions,
+      audit log (`lib/audit.ts`, viewer `/admin/audit`, super-admin can view all organisations), security
+      headers in next.config.ts. Tests: `tests/totp.test.ts` (RFC vectors), `tests/security.e2e.mjs`
+      (16 browser checks) — all pass. Optional env: ENCRYPTION_KEY (else derived from SESSION_SECRET).
 - [ ] 7. Business edition: employees, permissions, customer management, customer portal, branding.
 - [ ] 8. Enterprise: branches, central reporting, API keys.
 - [ ] 9. Travel features: passport expiry tracking, world map, timeline, statistics.
@@ -71,6 +77,11 @@ Started: 2026-12-09.
 - Legal templates need review by a lawyer before commercial release.
 
 ## Not yet done / known items
+- Prisma `migrate diff` shows a cosmetic difference on organization_id defaults (uuid literal) — the
+  database defaults are correct; ignore. Local-only `visas.accommodation*` columns are kept on purpose.
+- Test helpers: puppeteer-core lives outside the repo (scratchpad); pass PUPPETEER=<path to
+  puppeteer-core.js> and BROWSER=<msedge.exe>. Paddle webhook e2e needs the app started with a TEST
+  PADDLE_WEBHOOK_SECRET (env var only, never in a file).
 - Production database NOT migrated; nothing pushed. Before deploying: owner approval → production backup
   (`npm run db:backup` with the production URL, read-only) → `npm run db:migrate` → push.
 - Vercel build now runs `prisma generate && next build` (postinstall too).
@@ -80,7 +91,8 @@ Started: 2026-12-09.
   per-profile sharing switch later.
 
 ## Next task
-Phase 6: Security — TOTP two-factor authentication (enrol with QR, backup codes, required for super-admin
-option), login rate limiting + account lockout (rate_limits table, failed_logins / locked_until columns),
-audit log viewer (/admin/audit, organisation-scoped; platform-wide for super-admin), audit calls on sign-in,
-password changes, deletes, exports; security headers (CSP etc.) in next.config.ts.
+Phase 7: Business edition — employees UI (add employee + permissions checkboxes on /admin/admins, using
+`hasPermission` in customer/document actions), customer portal (customers sign in to their own record:
+already works via role "user"; add invite-by-email), organisation settings + branding (name, logo, colour
+on /admin/settings, shown in header + PDFs), business reports (/admin/reports: customers, visas expiring,
+trips per month). Then phases 8–16 as listed.

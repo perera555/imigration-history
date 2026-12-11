@@ -1,5 +1,6 @@
 import { getDb } from "@/lib/db";
 import { getSession } from "@/lib/session";
+import { audit } from "@/lib/audit";
 import { BACKUP_TABLES, backupHeader, encodeRow } from "@/lib/backup";
 
 /**
@@ -12,6 +13,7 @@ export async function GET() {
   const session = await getSession();
   // Whole-database data: the platform owner (super-admin) only, never other organisations' admins.
   if (!session || session.role !== "admin" || !session.isSuperAdmin) return new Response("Not allowed.", { status: 403 });
+  await audit(session, "backup.downloaded", { type: "database" });
   const sql = await getDb();
   const enc = new TextEncoder();
   const exportedAt = new Date().toISOString();
