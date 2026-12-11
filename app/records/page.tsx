@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { listProfiles } from "@/lib/data";
-import { requireAuth } from "@/lib/session";
+import { hasPermission, requireAuth } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Records" };
 
@@ -36,7 +36,7 @@ async function ProfileGrid() {
   // Signed-in only, and only your own organisation's travellers (users: only their own record).
   const session = await requireAuth();
   const all = await listProfiles(session.organizationId);
-  const profiles = session.role === "admin" ? all : all.filter((p) => p.id === session.profileId);
+  const profiles = session.role === "admin" ? (hasPermission(session, "customers.read") ? all : []) : all.filter((p) => p.id === session.profileId);
 
   if (!profiles.length) {
     return (

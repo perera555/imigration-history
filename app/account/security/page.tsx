@@ -1,9 +1,9 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import type { Metadata } from "next";
 import { requireAuth } from "@/lib/session";
 import { getDb } from "@/lib/db";
 import { EnableTwoFactor, PasswordConfirmed, SignOutEverywhere } from "./forms";
+import { ChangePasswordForm } from "../ChangePasswordForm";
 
 export const metadata: Metadata = { title: "Security" };
 
@@ -63,14 +63,10 @@ async function Security() {
         <SignOutEverywhere />
       </section>
 
-      <section className="panel space-y-2 p-6">
+      <section id="password" className="panel scroll-mt-24 space-y-3 p-6">
         <h2 className="font-serif text-xl font-bold text-navy">Password</h2>
-        <p className="text-sm text-ink-soft">
-          After {5} wrong passwords in a row the account locks for 15 minutes.{" "}
-          <Link href={session.role === "admin" ? "/admin/admins" : "/account#password"} className="font-semibold text-navy underline">
-            Change password
-          </Link>
-        </p>
+        <p className="text-sm text-ink-soft">After 5 wrong passwords in a row the account locks for 15 minutes. Changing it signs out your other devices.</p>
+        <ChangePasswordForm />
       </section>
     </div>
   );

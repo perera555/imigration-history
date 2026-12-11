@@ -10,7 +10,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/profiles/[id]/ho
   const { id } = await ctx.params;
   if (!isUuid(id)) return new Response("Not found", { status: 404 });
   const session = await getSession();
-  if (!session || !(await canAccessProfile(session, id))) return new Response("Forbidden", { status: 403 });
+  if (!session || !(await canAccessProfile(session, id, "read"))) return new Response("Forbidden", { status: 403 });
   const country = (new URL(req.url).searchParams.get("country") ?? "").toUpperCase();
   if (!/^[A-Z]{2}$/.test(country)) return Response.json({ hotels: [] });
   const sql = await getDb();

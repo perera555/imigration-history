@@ -14,7 +14,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/passport-doc
   const [doc] = await sql<{ profileId: string; fileName: string; mime: string; data: Buffer }[]>`
     select profile_id, file_name, mime, data from passport_documents where id = ${id} and complete`;
   if (!doc) return new Response("Not found", { status: 404 });
-  if (!(await canAccessProfile(session, doc.profileId))) return new Response("Forbidden", { status: 403 });
+  if (!(await canAccessProfile(session, doc.profileId, "documents"))) return new Response("Forbidden", { status: 403 });
 
   const download = new URL(request.url).searchParams.get("download") === "1";
   const safeName = doc.fileName.replace(/[^\w.\- ]+/g, "_");

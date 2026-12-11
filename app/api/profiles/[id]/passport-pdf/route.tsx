@@ -10,7 +10,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/profiles/[id
   if (!isUuid(id)) return new Response("Not found", { status: 404 });
   const session = await getSession();
   if (!session) return new Response("Sign in first.", { status: 401 });
-  if (!(await canAccessProfile(session, id))) return new Response("Forbidden", { status: 403 });
+  if (!(await canAccessProfile(session, id, "documents"))) return new Response("Forbidden", { status: 403 });
   const passport = (new URL(request.url).searchParams.get("passport") ?? "").trim().toUpperCase();
   if (!passport) return new Response("Choose a passport.", { status: 400 });
 

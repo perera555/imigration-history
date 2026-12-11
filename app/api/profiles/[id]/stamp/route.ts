@@ -10,7 +10,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/profiles/[id]/s
   const { id } = await ctx.params;
   if (!isUuid(id)) return new Response("Not found", { status: 404 });
   const session = await getSession();
-  if (!session || !(await canAccessProfile(session, id))) return new Response("Forbidden", { status: 403 });
+  if (!session || !(await canAccessProfile(session, id, "documents"))) return new Response("Forbidden", { status: 403 });
   const sql = await getDb();
   const [row] = await sql<{ stamp: string }[]>`
     select concat_ws('|',

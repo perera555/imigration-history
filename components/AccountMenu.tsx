@@ -114,7 +114,7 @@ export function AccountMenu({ name, email, role, photo, profileId, canManageOrg 
               </>
             )}
             <Link href="/account/security" className={item}>🛡️ Security &amp; two-step sign-in</Link>
-            <Link href={role === "admin" ? "/admin/admins" : "/account#password"} className={item}>🔑 Change password</Link>
+            <Link href="/account/security#password" className={item}>🔑 Change password</Link>
           </nav>
           <form action={logout} className="border-t border-line pt-1">
             <button className={`${item} w-full font-semibold text-danger`}>↩ Sign out</button>

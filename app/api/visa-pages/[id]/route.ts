@@ -16,7 +16,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/visa-pages/[
     from visa_pages p join visas v on v.id = p.visa_id
     where p.id = ${id}`;
   if (!doc) return new Response("Not found", { status: 404 });
-  if (!(await canAccessProfile(session, doc.profileId))) return new Response("Forbidden", { status: 403 });
+  if (!(await canAccessProfile(session, doc.profileId, "documents"))) return new Response("Forbidden", { status: 403 });
 
   const download = new URL(request.url).searchParams.get("download") === "1";
   const safeName = doc.fileName.replace(/[^\w.\- ]+/g, "_");

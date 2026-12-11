@@ -24,7 +24,7 @@ export async function deleteAttachment(kind: AttachmentKind, id: string): Promis
       : kind === "boarding"
         ? await sql<{ profileId: string }[]>`select profile_id from boarding_passes where id = ${id}`
         : await sql<{ profileId: string }[]>`select profile_id from stays where id = ${id}`;
-  if (!owner || !(await canAccessProfile(session, owner.profileId))) return { error: "Not allowed." };
+  if (!owner || !(await canAccessProfile(session, owner.profileId, "write"))) return { error: "Not allowed." };
   if (kind === "visa") {
     await saveRestorePoint(sql, { visaId: id }, "Deleted a visa photo / document", session.email);
     await sql`delete from visa_documents where visa_id = ${id}`;

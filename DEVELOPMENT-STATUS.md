@@ -90,9 +90,14 @@ Started: 2026-12-09.
 - `/profiles/<id>` public View-card link still works for anyone with the link (share feature); add a
   per-profile sharing switch later.
 
-## Next task
-Phase 7: Business edition — employees UI (add employee + permissions checkboxes on /admin/admins, using
-`hasPermission` in customer/document actions), customer portal (customers sign in to their own record:
-already works via role "user"; add invite-by-email), organisation settings + branding (name, logo, colour
-on /admin/settings, shown in header + PDFs), business reports (/admin/reports: customers, visas expiring,
-trips per month). Then phases 8–16 as listed.
+## Phase 7a (done): employees + settings & branding
+- Employees: "Employee" kind on /admin/admins with permission checkboxes; permissions enforced in
+  session checks (customers.read / customers.write / documents.read) for pages, actions, files and PDFs.
+- /admin/settings (settings.manage): organisation name, display name, colour, logo (PNG/JPG/WEBP/SVG,
+  max 200 KB, scripted SVG refused); badge on the admin panel. Password change moved to /account/security.
+- Verified: tsc, lint (0 errors), 15 unit tests, isolation e2e, new tests/settings.e2e.mjs (12 checks), build.
+
+## Next task (small phases, push after each)
+- 7b: /admin/reports (reports.read): customers, visas/passports expiring, trips per month, top countries.
+- 7c: organisation branding on PDFs. 7d: customer invite by email (needs Resend, phase 11).
+- Then phases 8-16 as listed.

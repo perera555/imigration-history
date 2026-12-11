@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { requireAuth } from "@/lib/session";
+import { hasPermission, requireAuth } from "@/lib/session";
 import { listProfiles } from "@/lib/data";
 import { DocumentImport } from "@/components/DocumentImport";
 
@@ -32,7 +32,7 @@ async function ImportLoader({ searchParams }: { searchParams: PageProps<"/admin/
   const session = await requireAuth();
   const isAdmin = session.role === "admin";
   const [{ profile }, all] = await Promise.all([searchParams, listProfiles(session.organizationId)]);
-  const profiles = isAdmin ? all : all.filter((p) => p.id === session.profileId);
+  const profiles = isAdmin ? (hasPermission(session, "customers.write") ? all : []) : all.filter((p) => p.id === session.profileId);
   const wanted = typeof profile === "string" ? profile : "";
   const defaultTarget = profiles.some((p) => p.id === wanted)
     ? wanted

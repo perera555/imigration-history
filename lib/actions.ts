@@ -12,6 +12,7 @@ import {
   requireAdminForProfile,
   requireOrgAdmin,
   getSession,
+  hasPermission,
   deleteSession,
   requireAdmin,
   requireAuth,
@@ -26,7 +27,7 @@ import { allow, clientIp, resetLimit } from "./rate-limit";
 import { MFA_COOKIE, readMfaToken, signMfaToken } from "./session-token";
 import { open as openSecret } from "./secret-box";
 import { hashBackupCode, verifyTotp } from "./totp";
-import { DEFAULT_ORGANIZATION_ID } from "./tenancy";
+import { DEFAULT_ORGANIZATION_ID, PERMISSIONS } from "./tenancy";
 import { checkLimit } from "./licensing";
 
 export type FormState = { error?: string; ok?: string } | undefined;
@@ -343,6 +344,20 @@ export async function setAdminPassword(adminId: string, _: FormState, form: Form
   return { ok: "Password updated." };
 }
 
+/** Which parts of the business an employee may use. Owners / admins of the organisation only. */
+export async function setEmployeePermissions(accountId: string, _: FormState, form: FormData): Promise<FormState> {
+  const session = await requireOrgAdmin();
+  if (!isUuid(accountId) || !(await canManageAccount(session, accountId))) return { error: "Account not found." };
+  const wanted = form.getAll("permissions").map(String).filter((p) => p in PERMISSIONS);
+  const sql = await getDb();
+  const rows = await sql`update admins set permissions = ${wanted}
+    where id = ${accountId} and organization_id = ${session.organizationId} and org_role = 'employee' returning id`;
+  if (!rows.length) return { error: "Only employees have permissions to set." };
+  await audit(session, "account.permissions_changed", { type: "account", id: accountId }, { permissions: wanted });
+  refresh();
+  return { ok: "Permissions saved." };
+}
+
 export async function deleteAdmin(adminId: string) {
   const session = await requireOrgAdmin();
   if (!isUuid(adminId) || adminId === session.adminId) return; // can't remove yourself
@@ -422,6 +437,7 @@ function readProfile(form: FormData) {
 
 export async function createProfile(_: FormState, form: FormData): Promise<FormState> {
   const session = await requireAdmin();
+  if (!hasPermission(session, "customers.write")) return { error: "You don't have permission to add customers." };
   const parsed = readProfile(form);
   if ("error" in parsed) return { error: parsed.error };
   const limit = await checkLimit(session.organizationId, "customers");
@@ -434,7 +450,7 @@ export async function createProfile(_: FormState, form: FormData): Promise<FormS
 
 export async function updateProfile(id: string, _: FormState, form: FormData): Promise<FormState> {
   if (!isUuid(id)) return { error: "Unknown profile." };
-  await requireProfileAccess(id);
+  await requireProfileAccess(id, "write");
   const parsed = readProfile(form);
   if ("error" in parsed) return { error: parsed.error };
   const sql = await getDb();
@@ -487,7 +503,7 @@ function readTrip(form: FormData) {
 
 export async function addTrip(profileId: string, _: FormState, form: FormData): Promise<FormState> {
   if (!isUuid(profileId)) return { error: "Unknown profile." };
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
   const parsed = readTrip(form);
   if ("error" in parsed) return { error: parsed.error };
   const sql = await getDb();
@@ -509,7 +525,7 @@ export async function updateTrip(tripId: string, _: FormState, form: FormData): 
   if ("error" in parsed) return { error: parsed.error };
   const sql = await getDb();
   const [owner] = await sql<{ profileId: string }[]>`select profile_id from trips where id = ${tripId}`;
-  if (!owner || !(await canAccessProfile(session, owner.profileId))) return { error: "Trip not found." };
+  if (!owner || !(await canAccessProfile(session, owner.profileId, "write"))) return { error: "Trip not found." };
   const [row] = await sql<{ profileId: string }[]>`
     update trips set ${sql(parsed.values)} where id = ${tripId} returning profile_id`;
   if (!row) return { error: "Trip not found." };
@@ -715,7 +731,7 @@ export async function updateRecord(
   part: "card" | "record" | "all" = "all",
 ): Promise<{ error: string } | { profileId: string; skipped?: number }> {
   if (!isUuid(profileId)) return { error: "Unknown record." };
-  const session = await requireProfileAccess(profileId);
+  const session = await requireProfileAccess(profileId, "write");
   const values = profileValuesFrom(payload.profile);
   if (part !== "record" && !values.fullName) return { error: "Full name is required." };
   if (values.passportIssueDate && values.passportExpiryDate && values.passportExpiryDate <= values.passportIssueDate) {
@@ -789,7 +805,8 @@ export async function saveImport(
   if (session.role !== "admin" && (target === "new" || target !== session.profileId)) {
     return { error: "You can only import into your own record." };
   }
-  if (target !== "new" && !(await canAccessProfile(session, target))) return { error: "Unknown record." };
+  if (session.role === "admin" && !hasPermission(session, "customers.write")) return { error: "You don't have permission to add customers." };
+  if (target !== "new" && !(await canAccessProfile(session, target, "write"))) return { error: "Unknown record." };
   const trips = [];
   for (const trip of payload.trips.slice(0, 500)) {
     const cleaned = cleanTrip(trip);
@@ -858,7 +875,7 @@ export async function deleteTrip(tripId: string) {
   if (!isUuid(tripId)) return;
   const sql = await getDb();
   const [owner] = await sql<{ profileId: string }[]>`select profile_id from trips where id = ${tripId}`;
-  if (!owner || !(await canAccessProfile(session, owner.profileId))) return;
+  if (!owner || !(await canAccessProfile(session, owner.profileId, "write"))) return;
   await saveRestorePoint(sql, { tripIds: [tripId] }, "Deleted a visit from the immigration record", session.email);
   await audit(session, "trip.deleted", { type: "trip", id: tripId });
   const [row] = await sql<{ profileId: string }[]>`delete from trips where id = ${tripId} returning profile_id`;

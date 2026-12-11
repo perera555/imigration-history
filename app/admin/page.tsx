@@ -1,12 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { requireAdmin } from "@/lib/session";
+import { hasPermission, requireAdmin } from "@/lib/session";
 import type { Metadata } from "next";
 import { listProfiles } from "@/lib/data";
 import { deleteProfile, logout } from "@/lib/actions";
 import { ConfirmButton } from "@/components/SubmitButton";
 import { UpdateButton } from "@/components/UpdateButton";
 import { AppUpdatePanel } from "@/components/AppUpdatePanel";
+import { OrgBadge } from "@/components/OrgBadge";
+import { getBranding } from "@/lib/branding";
 
 export const metadata: Metadata = { title: "Admin" };
 
@@ -16,6 +18,9 @@ export default function AdminPage() {
       <AppUpdatePanel />
       <div className="flex flex-wrap items-end gap-4">
         <div>
+          <Suspense fallback={null}>
+            <OrgName />
+          </Suspense>
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold">Admin panel</p>
           <h1 className="mt-1 font-serif text-3xl font-bold text-navy">Manage records</h1>
           <p className="mt-1 text-ink-soft">Add travellers, update personal details and enter trips manually.</p>
@@ -45,6 +50,18 @@ export default function AdminPage() {
   );
 }
 
+/** The organisation's logo and name, when it has branding. */
+async function OrgName() {
+  const session = await requireAdmin();
+  const b = await getBranding(session.organizationId);
+  if (!b || (!b.logoUrl && b.displayName === "My Family")) return null;
+  return (
+    <div className="mb-2">
+      <OrgBadge branding={b} />
+    </div>
+  );
+}
+
 /** Licence for owners / admins; platform and whole-database backups for the super-admin only. */
 async function OwnerLinks() {
   const session = await requireAdmin();
@@ -59,6 +76,11 @@ async function OwnerLinks() {
             💳 Billing
           </Link>
         </>
+      )}
+      {hasPermission(session, "settings.manage") && (
+        <Link href="/admin/settings" className="btn btn-ghost">
+          ⚙️ Settings
+        </Link>
       )}
       {session.isSuperAdmin && (
         <>
@@ -76,7 +98,8 @@ async function OwnerLinks() {
 
 async function ProfileTable() {
   const session = await requireAdmin();
-  const profiles = await listProfiles(session.organizationId);
+  // Employees without "see customers" get an empty list.
+  const profiles = hasPermission(session, "customers.read") ? await listProfiles(session.organizationId) : [];
   if (!profiles.length) {
     return <div className="panel p-10 text-center text-ink-soft">No profiles yet — create one to get started.</div>;
   }

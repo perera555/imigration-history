@@ -122,10 +122,14 @@ export function hasPermission(session: Account, permission: string) {
   return session.permissions.includes(permission);
 }
 
+/** What is being done with a traveller's record (employees need the matching permission). */
+export type ProfileNeed = "read" | "write" | "documents";
+const NEED_PERMISSION: Record<ProfileNeed, string> = { read: "customers.read", write: "customers.write", documents: "documents.read" };
+
 /** Admins and employees open the profiles of their own organisation; users only their own profile. */
-export async function requireProfileAccess(profileId: string): Promise<Account> {
+export async function requireProfileAccess(profileId: string, need: ProfileNeed = "read"): Promise<Account> {
   const session = await requireAuth();
-  if (!(await canAccessProfile(session, profileId))) redirect(session.role === "admin" ? "/admin" : "/account");
+  if (!(await canAccessProfile(session, profileId, need))) redirect(session.role === "admin" ? "/admin" : "/account");
   return session;
 }
 
@@ -133,9 +137,11 @@ export async function requireProfileAccess(profileId: string): Promise<Account> 
  * Tenant isolation: the profile must belong to the account's organisation (admins / employees),
  * or be the account's own profile (users). Unknown ids are never accessible.
  */
-export async function canAccessProfile(session: Account, profileId: string | null | undefined): Promise<boolean> {
+export async function canAccessProfile(session: Account, profileId: string | null | undefined, need: ProfileNeed = "read"): Promise<boolean> {
   if (!profileId) return false;
   if (session.role !== "admin") return session.profileId === profileId;
+  // Employees: only what their permissions allow (owners and admins have every permission).
+  if (!hasPermission(session, NEED_PERMISSION[need]) || (need === "write" && !hasPermission(session, "customers.read"))) return false;
   const sql = await getDb();
   const rows = await sql`select 1 from profiles where id = ${profileId}::uuid and organization_id = ${session.organizationId}::uuid`.catch(
     () => [],
@@ -146,6 +152,6 @@ export async function canAccessProfile(session: Account, profileId: string | nul
 /** Admins (not users) of the profile's organisation — e.g. deleting records. */
 export async function requireAdminForProfile(profileId: string | null | undefined): Promise<Account> {
   const session = await requireAdmin();
-  if (!(await canAccessProfile(session, profileId))) redirect("/admin");
+  if (!(await canAccessProfile(session, profileId, "write"))) redirect("/admin");
   return session;
 }

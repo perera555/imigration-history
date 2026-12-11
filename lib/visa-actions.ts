@@ -30,7 +30,7 @@ export type VisaReadState = { error: string } | { ok: true; details: VisaDetails
 /** "Read details" button: fills the visa form from an uploaded visa document. */
 export async function readVisaDocument(profileId: string, form: FormData): Promise<VisaReadState> {
   if (!isUuid(profileId)) return { error: "Unknown record." };
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
   const file = form.get("document");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose the visa document first." };
   if (!DOC_TYPES.includes(file.type)) return { error: "Upload a PDF, PNG, JPG or WEBP file." };
@@ -88,7 +88,7 @@ export async function addVisaPage(visaId: string, form: FormData): Promise<{ ok?
   const sql = await getDb();
   const [v] = await sql<{ profileId: string }[]>`select profile_id from visas where id = ${visaId}`;
   if (!v) return { error: "Unknown visa." };
-  await requireProfileAccess(v.profileId);
+  await requireProfileAccess(v.profileId, "write");
   const file = form.get("page");
   if (!checkFile(file)) return { error: fileError(file) };
   await sql`insert into visa_pages ${sql({
@@ -109,7 +109,7 @@ export async function addVisaPage(visaId: string, form: FormData): Promise<{ ok?
  */
 export async function readVisaPageImage(profileId: string, form: FormData): Promise<{ ai: false } | { ai: true; visas: VisaDetails[]; error?: string }> {
   if (!isUuid(profileId)) return { ai: false };
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
   if (!process.env.ANTHROPIC_API_KEY) return { ai: false };
   const file = form.get("page");
   if (!(file instanceof File) || file.size === 0 || file.size > MAX_DOC_BYTES || !file.type.startsWith("image/")) return { ai: true, visas: [], error: "Bad page image." };
@@ -134,7 +134,7 @@ export async function readVisaPageImage(profileId: string, form: FormData): Prom
 /** Import from a multi-page PDF: reads the details on one visa page from its text (free, no AI). */
 export async function readVisaPageText(profileId: string, text: string): Promise<VisaDetails | null> {
   if (!isUuid(profileId)) return null;
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
   const sql = await getDb();
   const [p] = await sql<{ nationality: string | null }[]>`select nationality from profiles where id = ${profileId}`;
   const holder = NATIONALITIES.find((n) => n.name.toLowerCase() === (p?.nationality ?? "").toLowerCase())?.code ?? null;
@@ -152,7 +152,7 @@ export async function addVisaFromPage(
   form: FormData,
 ): Promise<{ ok?: true; skipped?: string; error?: string }> {
   if (!isUuid(profileId)) return { error: "Unknown record." };
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
   const code = String(details.countryCode ?? "").toUpperCase();
   if (!isCountryCode(code)) return { error: "No country for this page." };
   const file = form.get("document");
@@ -221,7 +221,7 @@ export async function deleteVisaPage(pageId: string) {
   if (!isUuid(pageId)) return;
   const sql = await getDb();
   const [owner] = await sql<{ profileId: string }[]>`select v.profile_id from visa_pages p join visas v on v.id = p.visa_id where p.id = ${pageId}`;
-  if (!owner || !(await canAccessProfile(session, owner.profileId))) return;
+  if (!owner || !(await canAccessProfile(session, owner.profileId, "write"))) return;
   await saveRestorePoint(sql, { visaPageId: pageId }, "Deleted a visa page photo", session.email);
   await sql`delete from visa_pages where id = ${pageId}`;
   await flash("Visa page removed successfully");
@@ -231,7 +231,7 @@ export async function deleteVisaPage(pageId: string) {
 /** "Add several visa photos": makes one new visa for this country with the photo as its document. */
 export async function addVisaFromPhoto(profileId: string, countryCode: string, visaType: string, form: FormData): Promise<{ ok?: true; error?: string }> {
   if (!isUuid(profileId)) return { error: "Unknown record." };
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
   const code = countryCode.toUpperCase();
   if (!isCountryCode(code)) return { error: "Unknown country." };
   const file = form.get("document");
@@ -273,7 +273,7 @@ export async function uploadVisaDocumentPart(
   const session = await requireAuth();
   const sql = await getDb();
   const [owner] = await sql<{ profileId: string }[]>`select profile_id from visas where id = ${visaId}`;
-  if (!owner || !(await canAccessProfile(session, owner.profileId))) return { error: "Unknown visa." };
+  if (!owner || !(await canAccessProfile(session, owner.profileId, "write"))) return { error: "Unknown visa." };
   const part = form.get("part");
   if (!(part instanceof Blob) || part.size === 0 || part.size > MAX_PART) return { error: "Upload part is missing or too large." };
   if (!Number.isInteger(index) || !Number.isInteger(total) || index < 0 || total < 1 || index >= total) return { error: "Bad upload part." };
@@ -308,7 +308,7 @@ export async function uploadVisaDocumentPart(
 /** Adds a visa (visaId = null) or updates one, with an optional document upload. Users: own record only. */
 export async function saveVisa(profileId: string, visaId: string | null, _: VisaSaveState, form: FormData): Promise<VisaSaveState> {
   if (!isUuid(profileId) || (visaId && !isUuid(visaId))) return { error: "Unknown record." };
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
 
   const countryCode = text(form, "countryCode", 2)?.toUpperCase() ?? "";
   if (!isCountryCode(countryCode)) return { error: "Choose the country that issued the visa." };
@@ -429,7 +429,7 @@ function visaKey(v: { countryCode: string; visaNumber: string | null; issueDate:
  */
 export async function removeDuplicateVisas(profileId: string): Promise<{ removed: number }> {
   if (!isUuid(profileId)) return { removed: 0 };
-  const session = await requireProfileAccess(profileId);
+  const session = await requireProfileAccess(profileId, "write");
   const sql = await getDb();
   const rows = await sql<
     { id: string; countryCode: string; visaNumber: string | null; issueDate: string | null; expiryDate: string | null; hasDoc: boolean; filled: number; createdAt: Date }[]
@@ -469,7 +469,7 @@ export async function deleteVisa(visaId: string) {
   if (!isUuid(visaId)) return;
   const sql = await getDb();
   const [owner] = await sql<{ profileId: string }[]>`select profile_id from visas where id = ${visaId}`;
-  if (!owner || !(await canAccessProfile(session, owner.profileId))) return;
+  if (!owner || !(await canAccessProfile(session, owner.profileId, "write"))) return;
   await saveRestorePoint(sql, { visaId }, "Deleted a visa (with its document)", session.email);
   await sql`delete from visas where id = ${visaId}`;
   await flash("Visa deleted successfully");

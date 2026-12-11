@@ -21,7 +21,7 @@ export type BoardingReadState = { error: string } | { ok: true; details: Boardin
 /** "Read details" on a boarding pass PDF (free, no AI); photos need the optional AI key. */
 export async function readBoardingPass(profileId: string, form: FormData): Promise<BoardingReadState> {
   if (!isUuid(profileId)) return { error: "Unknown record." };
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose the boarding pass first." };
   if (!DOC_TYPES.includes(file.type)) return { error: "Upload a PDF, PNG, JPG or WEBP file." };
@@ -46,7 +46,7 @@ export async function readBoardingPass(profileId: string, form: FormData): Promi
 /** Flight details from text read off a scanned PDF or photo in the browser (OCR). */
 export async function readBoardingText(profileId: string, text: string): Promise<BoardingDetails[]> {
   if (!isUuid(profileId)) return [];
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
   const { parseBoardingLegs } = await import("./boarding-reader");
   // Every flight on the page (a scan can hold two boarding passes).
   return parseBoardingLegs(String(text ?? "").slice(0, 20_000)).filter((d) => Object.values(d).some((v) => v !== null));
@@ -62,7 +62,7 @@ export async function saveBoardingPass(
   form: FormData,
 ): Promise<BoardingSaveState> {
   if (!isUuid(profileId) || (passId && !isUuid(passId))) return { error: "Unknown record." };
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
   const tripId = text(form, "tripId", 40);
   const flightDate = text(form, "flightDate", 10);
   if (flightDate && !isDate(flightDate)) return { error: "Flight date is not valid." };

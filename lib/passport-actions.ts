@@ -23,7 +23,7 @@ export async function savePassportPage(
   form: FormData,
 ): Promise<{ ok?: true; pageNo?: number; error?: string }> {
   if (!isUuid(profileId)) return { error: "Unknown record." };
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
   const number = cleanNumber(passportNumber);
   if (!number) return { error: "Choose the passport first." };
   const file = form.get("page");
@@ -63,7 +63,7 @@ export async function savePassportPage(
 /** Keeps the original whole-passport PDF under the passport number (replaces an earlier one). */
 export async function savePassportDocument(profileId: string, passportNumber: string, form: FormData): Promise<{ ok?: true; error?: string }> {
   if (!isUuid(profileId)) return { error: "Unknown record." };
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
   const number = cleanNumber(passportNumber);
   const file = form.get("document");
   if (!number || !(file instanceof File) || file.size === 0) return { error: "Choose the passport PDF." };
@@ -96,7 +96,7 @@ export async function uploadPassportPdfPart(
   form: FormData,
 ): Promise<{ ok?: true; error?: string }> {
   if (!isUuid(profileId)) return { error: "Unknown record." };
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
   const number = cleanNumber(passportNumber);
   const part = form.get("part");
   if (!number) return { error: "Choose the passport first." };
@@ -145,7 +145,7 @@ export async function deletePassportPdf(documentId: string) {
   if (!isUuid(documentId)) return;
   const sql = await getDb();
   const [d] = await sql<{ passportNumber: string; profileId: string }[]>`select passport_number, profile_id from passport_documents where id = ${documentId}`;
-  if (!d || !(await canAccessProfile(session, d.profileId))) return;
+  if (!d || !(await canAccessProfile(session, d.profileId, "write"))) return;
   await saveRestorePoint(sql, { passportDocumentId: documentId }, `Deleted the PDF of passport ${d.passportNumber}`, session.email);
   await sql`delete from passport_documents where id = ${documentId}`;
   await flash(`Passport ${d.passportNumber} PDF deleted successfully`);

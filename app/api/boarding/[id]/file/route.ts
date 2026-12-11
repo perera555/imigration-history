@@ -14,7 +14,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/boarding/[id
   const [row] = await sql<{ profileId: string; fileName: string | null; mime: string | null; data: Buffer | null }[]>`
     select profile_id, file_name, mime, data from boarding_passes where id = ${id}`;
   if (!row?.data || !row.mime) return new Response("Not found", { status: 404 });
-  if (!(await canAccessProfile(session, row.profileId))) return new Response("Forbidden", { status: 403 });
+  if (!(await canAccessProfile(session, row.profileId, "documents"))) return new Response("Forbidden", { status: 403 });
 
   const download = new URL(request.url).searchParams.get("download") === "1";
   const name = (row.fileName ?? "boarding-pass").replace(/[^\w.\- ]+/g, "_");

@@ -14,7 +14,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/stays/[id]/f
   const [doc] = await sql<{ profileId: string; fileName: string | null; mime: string | null; data: Buffer | null }[]>`
     select profile_id, file_name, mime, data from stays where id = ${id}`;
   if (!doc?.data) return new Response("Not found", { status: 404 });
-  if (!(await canAccessProfile(session, doc.profileId))) return new Response("Forbidden", { status: 403 });
+  if (!(await canAccessProfile(session, doc.profileId, "documents"))) return new Response("Forbidden", { status: 403 });
 
   const download = new URL(request.url).searchParams.get("download") === "1";
   const safeName = (doc.fileName ?? "booking").replace(/[^\w.\- ]+/g, "_");

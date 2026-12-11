@@ -25,7 +25,7 @@ export async function readStayDocument(
   form: FormData,
 ): Promise<{ error: string } | { ok: true; details: import("./stay-reader").StayDetails }> {
   if (!isUuid(profileId)) return { error: "Unknown record." };
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose the booking confirmation first." };
   if (file.size > MAX_BYTES) return { error: "File is too large (max 8 MB)." };
@@ -45,7 +45,7 @@ export async function readStayDocument(
 /** Adds (stayId = null) or updates a hotel / Airbnb stay, with an optional booking confirmation. Users: own record only. */
 export async function saveStay(profileId: string, stayId: string | null, _: StaySaveState, form: FormData): Promise<StaySaveState> {
   if (!isUuid(profileId) || (stayId && !isUuid(stayId))) return { error: "Unknown record." };
-  await requireProfileAccess(profileId);
+  await requireProfileAccess(profileId, "write");
 
   const name = text(form, "name", 160);
   if (!name) return { error: "Enter the hotel or home name." };

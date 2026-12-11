@@ -2,10 +2,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getDb } from "@/lib/db";
-import { requireAdmin } from "@/lib/session";
+import { requireOrgAdmin } from "@/lib/session";
 import { deleteAdmin, setAdminPassword } from "@/lib/actions";
 import { ConfirmButton } from "@/components/SubmitButton";
-import { AddAdminForm, PasswordForm } from "./forms";
+import { AddAdminForm, PasswordForm, PermissionsForm } from "./forms";
 
 export const metadata: Metadata = { title: "Admins & users" };
 
@@ -35,10 +35,10 @@ export default function AdminsPage() {
 }
 
 async function AdminList() {
-  const session = await requireAdmin();
+  const session = await requireOrgAdmin();
   const sql = await getDb();
-  const admins = await sql<{ id: string; email: string; name: string; role: string; profileId: string | null; createdAt: Date }[]>`
-    select id, email, name, role, profile_id, created_at from admins
+  const admins = await sql<{ id: string; email: string; name: string; role: string; orgRole: string; permissions: string[]; profileId: string | null; createdAt: Date }[]>`
+    select id, email, name, role, org_role, permissions, profile_id, created_at from admins
     where organization_id = ${session.organizationId} order by role, created_at`;
 
   return (
@@ -53,7 +53,7 @@ async function AdminList() {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">
-                  {a.name || "Account"}{" "}<span className={`ml-1 rounded-full px-2 py-0.5 text-xs ${a.role === "admin" ? "bg-navy text-gold-soft" : "bg-paper-2 text-ink-soft"}`}>{a.role === "admin" ? "Admin" : "User"}</span>{isMe && <span className="ml-1 rounded-full bg-gold/20 px-2 py-0.5 text-xs text-navy">You</span>}
+                  {a.name || "Account"}{" "}<span className={`ml-1 rounded-full px-2 py-0.5 text-xs ${a.role === "admin" ? "bg-navy text-gold-soft" : "bg-paper-2 text-ink-soft"}`}>{a.orgRole === "owner" ? "Owner" : a.orgRole === "employee" ? "Employee" : a.role === "admin" ? "Admin" : "User"}</span>{isMe && <span className="ml-1 rounded-full bg-gold/20 px-2 py-0.5 text-xs text-navy">You</span>}
                 </p>
                 <p className="truncate text-sm text-ink-soft">{a.email}</p>
               </div>
@@ -65,6 +65,14 @@ async function AdminList() {
                 </form>
               )}
             </div>
+            {a.orgRole === "employee" && (
+              <details className="group rounded-xl bg-paper/60 px-4 py-2 text-sm">
+                <summary className="cursor-pointer font-medium text-navy-2">Permissions ({a.permissions.length})</summary>
+                <div className="pt-3">
+                  <PermissionsForm accountId={a.id} current={a.permissions} />
+                </div>
+              </details>
+            )}
             <details className="group rounded-xl bg-paper/60 px-4 py-2 text-sm">
               <summary className="cursor-pointer font-medium text-navy-2">
                 {isMe ? "Change my password" : "Reset this account's password"}

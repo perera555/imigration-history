@@ -15,7 +15,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/boarding/[i
   const sql = await getDb();
   const [row] = await sql<{ profileId: string }[]>`select profile_id from boarding_passes where id = ${id}`;
   if (!row) return new Response("Not found", { status: 404 });
-  if (!(await canAccessProfile(session, row.profileId))) return new Response("Forbidden", { status: 403 });
+  if (!(await canAccessProfile(session, row.profileId, "documents"))) return new Response("Forbidden", { status: 403 });
 
   const [profile, passes, trips] = await Promise.all([getProfile(row.profileId), getBoardingPasses(row.profileId), getTrips(row.profileId)]);
   const pass = passes.find((p) => p.id === id);
