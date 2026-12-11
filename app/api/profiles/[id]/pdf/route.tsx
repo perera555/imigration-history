@@ -4,6 +4,7 @@ import { getProfile, getTrips, getVisas, getBoardingPasses, getStays, boardingTr
 import { canAccessProfile, getSession } from "@/lib/session";
 import { getDb } from "@/lib/db";
 import { flagPng, isSchengen } from "@/lib/countries";
+import { pdfBrandForProfile } from "@/lib/branding";
 import { ImmigrationPdf, type PdfBoardingPass } from "@/lib/pdf/ImmigrationPdf";
 
 async function loadFlag(code: string): Promise<string | null> {
@@ -68,9 +69,10 @@ export async function GET(request: Request, ctx: RouteContext<"/api/profiles/[id
     boarding = passes.map((p) => ({ ...p, image: byId.get(p.id) ?? null, tripLabel: p.tripId ? (labels.get(p.tripId) ?? null) : null }));
   }
 
+  const brand = await pdfBrandForProfile(profile.id);
   const generatedOn = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
   const buffer = await renderToBuffer(
-    <ImmigrationPdf profile={profile} trips={trips} visas={visas} parts={parts} boarding={boarding} stays={stays} flags={flags} generatedOn={generatedOn} />,
+    <ImmigrationPdf profile={profile} trips={trips} visas={visas} parts={parts} boarding={boarding} stays={stays} flags={flags} generatedOn={generatedOn} brand={brand} />,
   );
 
   const fileName = `${only ? "Visas" : "Immigration-History"}-${profile.fullName.replace(/[^A-Za-z0-9]+/g, "-")}.pdf`;

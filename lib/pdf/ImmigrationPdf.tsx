@@ -140,7 +140,10 @@ export function ImmigrationPdf({
   parts = { card: true, record: true, visas: true },
   boarding: boardingIn = [],
   stays = [],
+  brand = null,
 }: {
+  /** The organisation's name / logo / colour (business editions), shown at the top and in the footer. */
+  brand?: { name: string; logo: string | null; color: string | null } | null;
   /** Hotels / Airbnb homes stayed. */
   stays?: Stay[];
   /** Boarding passes (with an embedded image when the upload was a photo). */
@@ -165,7 +168,16 @@ export function ImmigrationPdf({
         <Text style={s.eyebrow}>PERSONAL TRAVEL RECORD</Text>
         <Text style={s.title}>{heading}</Text>
       </View>
-      <Text style={s.generated}>Generated {generatedOn}</Text>
+      <View style={{ alignItems: "flex-end" }}>
+        {brand && (
+          <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 3 }}>
+            {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf Image has no alt */}
+            {brand.logo && <Image src={brand.logo} style={{ width: 22, height: 22, objectFit: "contain", marginRight: 5 }} />}
+            <Text style={{ fontSize: 9, fontWeight: "bold", color: brand.color ?? NAVY }}>{brand.name}</Text>
+          </View>
+        )}
+        <Text style={s.generated}>Generated {generatedOn}</Text>
+      </View>
     </View>
   );
   // Visa Record: always the last part of the full PDF (travel card -> immigration record -> visa record),
@@ -423,7 +435,10 @@ export function ImmigrationPdf({
 
   const footer = (
     <View style={s.footer} fixed>
-      <Text>{profile.fullName} · Private &amp; confidential</Text>
+      <Text>
+        {brand ? `${brand.name} · ` : ""}
+        {profile.fullName} · Private &amp; confidential
+      </Text>
       <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
     </View>
   );

@@ -102,5 +102,6 @@ Started: 2026-12-09.
   top countries; organisation-scoped. Verified: tests/reports.e2e.mjs (12 checks), lint, build.
 
 ## Next task (small phases, push after each)
-- 7c: organisation branding on PDFs. 7d: customer invite by email (needs Resend, phase 11).
+- 7c (done): organisation name/logo/colour on the immigration PDF (header + footer); family PDF unchanged.
+  Verified by generating both PDFs and extracting their text. 7d: customer invite by email (needs Resend, phase 11).
 - Then phases 8-16 as listed.
