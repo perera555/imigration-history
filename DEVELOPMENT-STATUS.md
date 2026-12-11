@@ -33,10 +33,14 @@ Started: 2026-12-09.
       account management, profile lists, `/records` (now sign-in only, was public), whole-database backup /
       restore points (super-admin only). Tests: `npm test` (6 unit), `node --env-file=.env.local
       tests/isolation.e2e.mjs` (19 checks, needs `npm run dev`) — all pass.
-- [~] 4. Licensing: engine done (`lib/licence-core.ts`, `lib/licensing.ts`: keys, activation, renew, suspend,
-      resume, cancel, transfer, devices, limits, read-only on expiry, history, audit). Limit checks wired
-      into creating profiles. NOT yet: super-admin dashboard pages, customer "Licence & devices" page,
-      device check API, limit checks on adding accounts.
+- [x] 4. Licensing: engine (`lib/licence-core.ts`, `lib/licensing.ts`), actions (`lib/licence-actions.ts`),
+      super-admin dashboard `/platform` (organisations: create / suspend / resume; licences: create key shown
+      once, list; plans) and `/platform/licences/[id]` (renew, suspend, resume, cancel, transfer, devices,
+      history); organisation page `/admin/licence` (plan, usage vs limits, enter key, devices);
+      `POST /api/licence/check` + `components/LicenceCheck.tsx` (device registration, blocking notice when no
+      free place); limits on adding profiles and accounts; read-only when a licence lapses.
+      Test: `tests/licensing.e2e.mjs` (20 browser checks, PUPPETEER / BROWSER env vars) — all pass.
+      Device limit is enforced in the app UI + API (commercial control, not a security boundary).
 - [ ] 5. Subscriptions & payments (Paddle): checkout, webhooks (verified signatures), invoices, refunds.
 - [ ] 6. Security: 2FA (TOTP), rate limiting, lockout, audit log, session list.
 - [ ] 7. Business edition: employees, permissions, customer management, customer portal, branding.
@@ -62,10 +66,11 @@ Started: 2026-12-09.
 - Vercel build now runs `prisma generate && next build` (postinstall too).
 - ESLint: 14 warnings in existing forms (React Compiler advice: setState in effects, refs in render).
 - `@serwist/next` is in package.json (added by the owner) but not used; the app uses its own public/sw.js.
-- Accounts menu still shows "Backup & recovery" to all admins (the page itself is super-admin only now).
 - `/profiles/<id>` public View-card link still works for anyone with the link (share feature); add a
   per-profile sharing switch later.
 
 ## Next task
-Phase 4 (continue): super-admin licensing dashboard (`/platform`), licence pages for organisations,
-`/api/licence/check` device API, limit checks in addAdmin; then Phase 5 (Paddle).
+Phase 5: Paddle — `lib/paddle.ts` (API client, webhook signature check), `/api/paddle/webhook`
+(idempotent via webhook_events; subscription.* → subscriptions + licence; transaction.completed → payments;
+adjustments → refunds), pricing page + checkout (Paddle.js), billing page for organisations (subscription,
+invoices, cancel). Inactive until PADDLE_* env vars exist.

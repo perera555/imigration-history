@@ -215,6 +215,9 @@ export async function addAdmin(_: FormState, form: FormData): Promise<FormState>
   const permissions = kind === "employee" ? DEFAULT_EMPLOYEE_PERMISSIONS : [];
   if (role === "user" && !name) return { error: "Enter the user's full name (it starts their travel record)." };
 
+  const overLimit = (await checkLimit(session.organizationId, "users")) ?? (role === "user" ? await checkLimit(session.organizationId, "customers") : null);
+  if (overLimit) return { error: overLimit };
+
   const sql = await getDb();
   const passwordHash = await hashPassword(password);
   const created = await sql.begin(async (tx) => {

@@ -40,6 +40,8 @@ export async function HeaderAccount() {
       role={session.role}
       photo={photo}
       profileId={session.profileId}
+      canManageOrg={session.orgRole === "owner" || session.orgRole === "admin"}
+      isSuperAdmin={session.isSuperAdmin}
     />
   );
 }

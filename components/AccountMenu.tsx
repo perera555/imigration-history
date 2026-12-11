@@ -1,5 +1,6 @@
 "use client";
 
+import { LicenceCheck } from "./LicenceCheck";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,10 +13,13 @@ type Props = {
   role: "admin" | "user";
   photo: string | null;
   profileId: string | null;
+  /** Owners / admins manage the licence; the super-admin also sees the platform and whole-database backups. */
+  canManageOrg?: boolean;
+  isSuperAdmin?: boolean;
 };
 
 /** Account chip in the header: opens a panel with profile, shortcuts and Sign out. */
-export function AccountMenu({ name, email, role, photo, profileId }: Props) {
+export function AccountMenu({ name, email, role, photo, profileId, canManageOrg = false, isSuperAdmin = false }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -88,7 +92,9 @@ export function AccountMenu({ name, email, role, photo, profileId }: Props) {
                 <Link href="/admin" className={item}>🛠️ Admin panel</Link>
                 <Link href="/admin/import" className={item}>➕ New travel record</Link>
                 <Link href="/admin/admins" className={item}>👥 Admins &amp; users</Link>
-                <Link href="/admin/recovery" className={item}>🛟 Backup &amp; recovery</Link>
+                {canManageOrg && <Link href="/admin/licence" className={item}>🔐 Licence &amp; devices</Link>}
+                {isSuperAdmin && <Link href="/platform" className={item}>🏢 Platform &amp; licences</Link>}
+                {isSuperAdmin && <Link href="/admin/recovery" className={item}>🛟 Backup &amp; recovery</Link>}
                 <Link href="/admin#app-update" className={item}>📲 App update</Link>
               </>
             ) : (
@@ -112,6 +118,7 @@ export function AccountMenu({ name, email, role, photo, profileId }: Props) {
           </form>
         </div>
       )}
+      <LicenceCheck />
     </div>
   );
 }

@@ -27,9 +27,9 @@ export default function AdminPage() {
           <Link href="/admin/admins" className="btn btn-ghost">
             Admins & users
           </Link>
-          <Link href="/admin/recovery" className="btn btn-ghost">
-            🛟 Backup & recovery
-          </Link>
+          <Suspense fallback={null}>
+            <OwnerLinks />
+          </Suspense>
           <Link href="/admin/import" className="btn btn-primary">
             + New travel record
           </Link>
@@ -42,6 +42,30 @@ export default function AdminPage() {
         <ProfileTable />
       </Suspense>
     </div>
+  );
+}
+
+/** Licence for owners / admins; platform and whole-database backups for the super-admin only. */
+async function OwnerLinks() {
+  const session = await requireAdmin();
+  return (
+    <>
+      {(session.orgRole === "owner" || session.orgRole === "admin") && (
+        <Link href="/admin/licence" className="btn btn-ghost">
+          🔐 Licence
+        </Link>
+      )}
+      {session.isSuperAdmin && (
+        <>
+          <Link href="/platform" className="btn btn-ghost">
+            🏢 Platform
+          </Link>
+          <Link href="/admin/recovery" className="btn btn-ghost">
+            🛟 Backup & recovery
+          </Link>
+        </>
+      )}
+    </>
   );
 }
 
