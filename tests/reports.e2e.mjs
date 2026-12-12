@@ -65,6 +65,18 @@ try {
   check(t.includes("Visa GB Visitor") && !t.includes("Visa AU"), "only visas expiring within 90 days listed");
   check(!t.includes("Rep Other " + tag), "other organisation's customer never shown");
   check(t.includes("Japan") && !t.includes("United States"), "top countries from own organisation only");
+  // Branch filter: Alice in a branch, Bob without.
+  const [br] = await sql`insert into branches (organization_id, name) values (${a}, ${"Rep Branch " + tag}) returning id`;
+  await sql`update profiles set branch_id = ${br.id} where id = ${p1.id}`;
+  await page.goto(`${BASE}/admin/reports?branch=${br.id}`, { waitUntil: "networkidle0" });
+  check((await stat(page, "Customers")) === 1 && (await stat(page, "Trips")) === 2 && (await stat(page, "Visas")) === 0, "branch filter: only that branch's figures");
+  check(!(await text(page)).includes("Visa GB"), "branch filter: other travellers' visas hidden");
+  await page.goto(`${BASE}/admin/reports?branch=none`, { waitUntil: "networkidle0" });
+  check((await stat(page, "Customers")) === 1 && (await stat(page, "Trips")) === 1 && (await stat(page, "Visas")) === 2, "'No branch' filter figures");
+  const [bOther] = await sql`insert into branches (organization_id, name) values (${b}, ${"Other " + tag}) returning id`;
+  await sql`update profiles set branch_id = ${bOther.id} where id = ${pb.id}`;
+  await page.goto(`${BASE}/admin/reports?branch=${bOther.id}`, { waitUntil: "networkidle0" });
+  check((await stat(page, "Customers")) === 0 && (await stat(page, "Trips")) === 0, "another organisation's branch shows nothing");
   await ctx.close();
 
   const ctx2 = await browser.createBrowserContext();
@@ -86,6 +98,7 @@ try {
   await sql`delete from rate_limits where key like ${"%" + tag + "%"}`;
   for (const id of orgs) {
     await sql`delete from profiles where organization_id = ${id}`;
+    await sql`delete from branches where organization_id = ${id}`;
     await sql`delete from audit_logs where organization_id = ${id}`;
     await sql`delete from admins where organization_id = ${id}`;
     await sql`delete from organizations where id = ${id}`;

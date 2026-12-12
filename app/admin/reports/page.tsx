@@ -5,10 +5,11 @@ import type { Metadata } from "next";
 import { hasPermission, requireAdmin } from "@/lib/session";
 import { businessReport } from "@/lib/reports";
 import { countryName } from "@/lib/countries";
+import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "Reports" };
 
-export default function ReportsPage() {
+export default function ReportsPage({ searchParams }: PageProps<"/admin/reports">) {
   return (
     <div className="space-y-8">
       <Link href="/admin" className="text-sm text-ink-soft hover:text-ink">
@@ -20,19 +21,31 @@ export default function ReportsPage() {
         <p className="mt-1 text-ink-soft">Your customers, travel and documents that need attention soon.</p>
       </div>
       <Suspense fallback={<div className="panel h-96 animate-pulse" />}>
-        <Reports />
+        <Reports searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Reports() {
+async function Reports({ searchParams }: { searchParams: PageProps<"/admin/reports">["searchParams"] }) {
   const session = await requireAdmin();
   if (!hasPermission(session, "reports.read")) redirect("/admin");
-  const r = await businessReport(session.organizationId);
+  const param = (await searchParams).branch;
+  const selected = typeof param === "string" ? param : "";
+  const branches = await prisma().branch.findMany({ where: { organizationId: session.organizationId }, orderBy: { name: "asc" }, select: { id: true, name: true } });
+  const r = await businessReport(session.organizationId, 90, selected || undefined);
   const peak = Math.max(1, ...r.perMonth.map((m) => m.trips));
   return (
     <>
+      {branches.length > 0 && (
+        <nav className="flex flex-wrap gap-2 text-sm" aria-label="Filter by branch">
+          {[{ id: "", name: "All branches" }, ...branches, { id: "none", name: "No branch" }].map((b) => (
+            <Link key={b.id} href={b.id ? `/admin/reports?branch=${b.id}` : "/admin/reports"} className={`btn ${selected === b.id ? "btn-primary" : "btn-ghost"}`}>
+              {b.name}
+            </Link>
+          ))}
+        </nav>
+      )}
       <section className="grid gap-4 sm:grid-cols-4">
         {[
           ["Customers", r.customers],

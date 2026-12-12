@@ -113,7 +113,7 @@ Started: 2026-12-09.
 ## Next task (small phases, push after each)
 - 8b (done): traveller records assigned to a branch from the admin list (customers.write), list filter
   by branch / "No branch". Verified: branches.e2e.mjs (14 checks), isolation, lint, build.
-- 8b2: reports filtered by branch.
+- 8b2 (done): /admin/reports filter by branch / "No branch". Verified: reports.e2e.mjs (16 checks), build.
 - 8c: API keys (Enterprise "api" feature).
 - 7c (done): organisation name/logo/colour on the immigration PDF (header + footer); family PDF unchanged.
   Verified by generating both PDFs and extracting their text. 7d: customer invite by email (needs Resend, phase 11).
