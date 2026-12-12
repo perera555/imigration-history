@@ -1,3 +1,4 @@
+import { SignedOutCleanup } from "@/components/SignedOutCleanup";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
@@ -8,9 +9,13 @@ export const metadata: Metadata = { title: "Sign in" };
 
 export default function LoginPage() {
   return (
-    <Suspense>
-      <Login />
-    </Suspense>
+    <>
+      {/* After signing out: remove records saved on this device for offline use. */}
+      <SignedOutCleanup />
+      <Suspense>
+        <Login />
+      </Suspense>
+    </>
   );
 }
 

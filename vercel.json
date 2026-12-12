@@ -1,3 +1,12 @@
 {
-  "crons": [{ "path": "/api/cron/restore-point", "schedule": "30 20 * * *" }]
+  "crons": [
+    {
+      "path": "/api/cron/restore-point",
+      "schedule": "30 20 * * *"
+    },
+    {
+      "path": "/api/cron/expiry-reminders",
+      "schedule": "0 3 * * *"
+    }
+  ]
 }

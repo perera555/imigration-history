@@ -93,11 +93,27 @@ export type Scope =
   | { passportPageId: string }
   | { passportDocumentId: string }
   | { passId: string }
-  | { adminId: string };
+  | { adminId: string }
+  /** Everything about an organisation's travellers (no accounts / password hashes): data export. */
+  | { organizationId: string };
 
 function scopeQueries(sql: Sql, s: Scope): [BackupTable, Promise<Record<string, unknown>[]>][] {
   const all = (t: BackupTable) => sql`select * from ${sql(t)}`;
   if ("all" in s) return BACKUP_TABLES.map((t) => [t, all(t)]);
+  if ("organizationId" in s) {
+    const ids = sql`select id from profiles where organization_id = ${s.organizationId}`;
+    return [
+      ["profiles", sql`select * from profiles where organization_id = ${s.organizationId}`],
+      ["trips", sql`select * from trips where profile_id in (${ids})`],
+      ["stays", sql`select * from stays where profile_id in (${ids})`],
+      ["visas", sql`select * from visas where profile_id in (${ids})`],
+      ["visa_documents", sql`select * from visa_documents where visa_id in (select id from visas where profile_id in (${ids}))`],
+      ["visa_pages", sql`select * from visa_pages where visa_id in (select id from visas where profile_id in (${ids}))`],
+      ["boarding_passes", sql`select * from boarding_passes where profile_id in (${ids})`],
+      ["passport_pages", sql`select * from passport_pages where profile_id in (${ids})`],
+      ["passport_documents", sql`select * from passport_documents where profile_id in (${ids})`],
+    ];
+  }
   if ("profileId" in s) {
     const id = s.profileId;
     return [
@@ -143,15 +159,18 @@ function scopeQueries(sql: Sql, s: Scope): [BackupTable, Promise<Record<string, 
 
 /** Builds a backup (JSON lines) of the given records. */
 export async function buildBackup(sql: Sql, scope: Scope, extra: Record<string, unknown> = {}) {
-  const lines = [backupHeader(undefined, extra)];
+  const body: string[] = [];
+  const counts: Record<string, number> = {};
   let records = 0;
   for (const [table, q] of scopeQueries(sql, scope)) {
     for (const r of await q) {
-      lines.push(JSON.stringify({ table, row: encodeRow(r) }));
+      body.push(JSON.stringify({ table, row: encodeRow(r) }));
+      counts[table] = (counts[table] ?? 0) + 1;
       records++;
     }
   }
-  return { text: lines.join("\n") + "\n", records };
+  // The header records how many rows of each table follow, so a file can be checked for completeness.
+  return { text: [backupHeader(undefined, { ...extra, counts }), ...body].join("\n") + "\n", records };
 }
 
 const KEEP_POINTS = 100;
@@ -174,6 +193,37 @@ export async function saveRestorePoint(sql: Sql, scope: Scope, reason: string, b
 
 export function unpackRestorePoint(data: Buffer) {
   return gunzipSync(data).toString("utf8");
+}
+
+/**
+ * Checks a backup file without restoring anything: it is one of ours, every line parses, and (when the
+ * header lists counts) every table has exactly the number of rows the header promises.
+ */
+export function verifyBackup(text: string) {
+  const lines = text.split("\n").filter((l) => l.trim());
+  let head: Record<string, unknown>;
+  try {
+    head = JSON.parse(lines[0] ?? "{}");
+  } catch {
+    return { ok: false as const, error: "This is not a backup file from this app." };
+  }
+  if (head.backup !== "immigration-history") return { ok: false as const, error: "This is not a backup file from this app." };
+  const found: Record<string, number> = {};
+  for (let i = 1; i < lines.length; i++) {
+    try {
+      const { table } = JSON.parse(lines[i]);
+      found[table] = (found[table] ?? 0) + 1;
+    } catch {
+      return { ok: false as const, error: `Line ${i + 1} is damaged.` };
+    }
+  }
+  const expected = (head.counts ?? null) as Record<string, number> | null;
+  if (expected) {
+    for (const t of new Set([...Object.keys(expected), ...Object.keys(found)])) {
+      if ((expected[t] ?? 0) !== (found[t] ?? 0)) return { ok: false as const, error: `Incomplete: ${t} has ${found[t] ?? 0} of ${expected[t] ?? 0} rows.` };
+    }
+  }
+  return { ok: true as const, exportedAt: String(head.exportedAt ?? ""), organization: (head.organization as string | undefined) ?? null, counts: found, checked: !!expected };
 }
 
 /** Parses backup text (JSON lines) into rows, checking it is one of ours. */

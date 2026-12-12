@@ -1,5 +1,7 @@
 "use server";
 
+import { scanChecks } from "./scan-checks";
+
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
@@ -202,14 +204,15 @@ export async function logout() {
   if (current) await audit(current, "logout");
   await deleteSession();
   await flash("Signed out successfully", "info");
-  redirect("/login");
+  // ?signedout=1 makes the browser remove records saved for offline use on this device.
+  redirect("/login?signedout=1");
 }
 
 /** "Sign out and create a new account" on the Create account page. */
 export async function logoutToRegister() {
   await deleteSession();
   await flash("Signed out. Now create the new account.", "info");
-  redirect("/register");
+  redirect("/register?signedout=1");
 }
 
 export async function forgotPassword(_: FormState, form: FormData): Promise<FormState> {
@@ -599,7 +602,7 @@ export async function readDocument(_: ExtractState, form: FormData): Promise<Ext
     try {
       const { parseHistoryPdf } = await import("./pdf-table");
       const parsed = await parseHistoryPdf(new Uint8Array(bytes));
-      if (parsed.trips.length) return { ok: true, profile: parsed.profile, trips: parsed.trips, issues: parsed.issues };
+      if (parsed.trips.length) return { ok: true, profile: parsed.profile, trips: parsed.trips, issues: [...parsed.issues, ...scanChecks(parsed.profile, parsed.trips)] };
     } catch (error) {
       if (!(error instanceof Error && error.message === "NO_TABLE")) console.error("PDF table reading failed:", error);
     }
@@ -617,7 +620,7 @@ export async function readDocument(_: ExtractState, form: FormData): Promise<Ext
     const { extractFromDocument } = await import("./extract");
     const data = await extractFromDocument(bytes, file.type);
     const trips = data.trips.map((t) => ({ ...t, countryCode: t.countryCode.toUpperCase() }));
-    return { ok: true, profile: data.profile, trips, issues: data.issues };
+    return { ok: true, profile: data.profile, trips, issues: [...data.issues, ...scanChecks(data.profile, trips)] };
   } catch (error) {
     console.error("Document extraction failed:", error);
     return { error: "Could not read this document. Try a clearer PDF or photo, or enter the data manually." };

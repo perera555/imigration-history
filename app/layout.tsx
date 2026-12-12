@@ -5,6 +5,7 @@ import "./globals.css";
 import { Suspense } from "react";
 import { InstallButton } from "@/components/InstallButton";
 import { HeaderAccount } from "@/components/HeaderAccount";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { OfflineBanner, OnlinePill } from "@/components/OnlineDot";
 import { Toaster } from "@/components/Toaster";
 import { AppVersion, UpdateChecker } from "@/components/UpdateChecker";
@@ -30,7 +31,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${serif.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        {/* Applies the saved theme before the page paints (no light flash in dark mode). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("ih-theme")||"system";document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col font-sans">
         <header className="sticky top-0 z-30 border-b border-white/10 bg-navy/95 text-white backdrop-blur supports-[backdrop-filter]:bg-navy/85">
           <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
@@ -48,6 +58,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <nav className="ml-auto flex items-center gap-1.5 sm:gap-2">
               <OnlinePill />
               <InstallButton />
+              <ThemeToggle />
               <Suspense fallback={<span className="size-9 animate-pulse rounded-full bg-white/10" />}>
                 <HeaderAccount />
               </Suspense>
@@ -65,6 +76,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <p className="text-xs text-white/60">Personal immigration record · Private &amp; confidential</p>
               <p className="mt-1 text-[11px] text-white/40">
                 <AppVersion />
+              </p>
+              <p className="mt-1 flex gap-3 text-[11px] text-white/60">
+                <Link href="/legal/terms" className="hover:text-white">Terms</Link>
+                <Link href="/legal/privacy" className="hover:text-white">Privacy</Link>
+                <Link href="/install" className="hover:text-white">Install app</Link>
               </p>
             </div>
             <Link href="/admin" className="btn btn-gold">

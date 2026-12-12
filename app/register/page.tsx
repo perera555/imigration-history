@@ -1,3 +1,4 @@
+import { SignedOutCleanup } from "@/components/SignedOutCleanup";
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -9,9 +10,13 @@ export const metadata: Metadata = { title: "Create account" };
 
 export default function RegisterPage() {
   return (
-    <Suspense>
-      <Register />
-    </Suspense>
+    <>
+      {/* After signing out: remove records saved on this device for offline use. */}
+      <SignedOutCleanup />
+      <Suspense>
+        <Register />
+      </Suspense>
+    </>
   );
 }
 

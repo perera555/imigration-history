@@ -8,6 +8,7 @@ import { ConfirmButton } from "@/components/SubmitButton";
 import { UpdateButton } from "@/components/UpdateButton";
 import { AppUpdatePanel } from "@/components/AppUpdatePanel";
 import { OrgBadge } from "@/components/OrgBadge";
+import { LegalAcceptBanner } from "@/components/LegalAcceptBanner";
 import { getBranding } from "@/lib/branding";
 import { prisma } from "@/lib/prisma";
 import { ProfileBranchSelect } from "./branches/forms";
@@ -18,6 +19,9 @@ export default function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
     <div className="space-y-8">
       <AppUpdatePanel />
+      <Suspense fallback={null}>
+        <LegalAcceptBanner />
+      </Suspense>
       <div className="flex flex-wrap items-end gap-4">
         <div>
           <Suspense fallback={null}>
@@ -88,6 +92,9 @@ async function OwnerLinks() {
         <>
           <Link href="/admin/branches" className="btn btn-ghost">
             🏬 Branches
+          </Link>
+          <Link href="/admin/api-keys" className="btn btn-ghost">
+            🔑 API keys
           </Link>
           <Link href="/admin/settings" className="btn btn-ghost">
             ⚙️ Settings

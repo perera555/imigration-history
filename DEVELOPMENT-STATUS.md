@@ -21,7 +21,7 @@ Started: 2026-12-09.
 ## Phase checklist
 - [x] 0. Backups: local DB full backup, verified by test restore (`scripts/db-backup.mjs`,
       `scripts/db-restore.mjs`); git bundle of all history. Stored outside the repo in
-      `../imigration-history-backups/`.
+      `BACKUP_DIR` (local: Next.js/Immigration History/Database backups), default `../imigration-history-backups/`.
 - [x] 1. Prisma 7.10.1 + ESLint; migrations `0_baseline` (existing schema) and `1_commercial_platform`
       (transactional). `npm run db:migrate` = backup → baseline existing DB → `prisma migrate deploy`.
       Applied to the LOCAL database only; existing rows verified unchanged.
@@ -57,15 +57,15 @@ Started: 2026-12-09.
       headers in next.config.ts. Tests: `tests/totp.test.ts` (RFC vectors), `tests/security.e2e.mjs`
       (16 browser checks) — all pass. Optional env: ENCRYPTION_KEY (else derived from SESSION_SECRET).
 - [ ] 7. Business edition: employees, permissions, customer management, customer portal, branding.
-- [ ] 8. Enterprise: branches, central reporting, API keys.
-- [ ] 9. Travel features: passport expiry tracking, world map, timeline, statistics.
-- [ ] 10. AI document processing improvements (verification before save).
-- [ ] 11. Notifications (Resend) + English / Sinhala.
-- [ ] 12. Legal templates + versioning + acceptance tracking.
-- [ ] 13. UI: dark mode, dashboards per role.
-- [ ] 14. PWA: install guide, device management, cache management.
-- [ ] 15. Backup/restore: tenant exports, verification in the app.
-- [ ] 16. Documentation set.
+- [x] 8. Enterprise: branches, central reporting, API keys.
+- [x] 9. Travel features: passport expiry tracking, world map, timeline, statistics.
+- [x] 10. AI document processing improvements (verification before save).
+- [x] 11. Notifications (Resend) + English / Sinhala.
+- [x] 12. Legal templates + versioning + acceptance tracking.
+- [x] 13. UI: dark mode, dashboards per role.
+- [x] 14. PWA: install guide, device management, cache management.
+- [x] 15. Backup/restore: tenant exports, verification in the app.
+- [x] 16. Documentation set.
 
 ## External requirements (owner action needed)
 - Paddle: account (sandbox first), then set in Vercel: PADDLE_ENV (sandbox|production), PADDLE_API_KEY,
@@ -114,7 +114,41 @@ Started: 2026-12-09.
 - 8b (done): traveller records assigned to a branch from the admin list (customers.write), list filter
   by branch / "No branch". Verified: branches.e2e.mjs (14 checks), isolation, lint, build.
 - 8b2 (done): /admin/reports filter by branch / "No branch". Verified: reports.e2e.mjs (16 checks), build.
-- 8c: API keys (Enterprise "api" feature).
+- 8c (done): /admin/api-keys (Enterprise "api" feature, settings.manage): keys shown once, sha256 stored,
+  scopes customers.read / reports.read, revoke, last used. GET /api/v1/travellers (Bearer ihk_…): own
+  organisation only, summary fields (no passport numbers/photos). Verified: tests/api-keys.e2e.mjs (14).
+- 9 (done): Travel insights on the traveller page: passport/visa expiry alerts (6-month window), timeline by
+  year with flags, countries visited with counts. lib/insights.ts + unit tests; tests/insights.e2e.mjs (4).
+- 10 (done): scan review already existed (form filled for checking before save); added rule checks
+  (lib/scan-checks.ts: bad/future dates, return before departure, before birth, duplicates, overlaps,
+  passport expiry before issue, odd passport numbers) shown with the AI's own notes. Unit tests.
+- 11 (done): expiry reminder emails at 90/30/7/0 days to owners/admins, English or Sinhala (Settings →
+  Email language), each step sent once (audit log), nothing marked when sending fails. Daily Vercel cron
+  /api/cron/expiry-reminders (CRON_SECRET). Returns 503 and sends nothing until RESEND_API_KEY is set
+  (NOT active yet). Verified with a fake sender: tests/notifications.e2e.mts (6) + unit tests.
+  tests/ts-resolve.mjs lets node load app modules in tests.
+- 12 (done): /legal/terms, /legal/privacy, /legal/dpa (generic TEMPLATES — owner should get them
+  reviewed by a lawyer before publishing); /platform/legal publishes new versions (old ones kept, optional
+  "must accept"); admins see an accept banner; acceptances stored with version + IP. Footer links.
+  Verified: tests/legal.e2e.mjs (7).
+- 13 (done): dark mode — colour tokens + switch in the header (device / light / dark, remembered, applied before
+  paint). Verified: tests/theme.e2e.mjs (5). Role dashboards: the admin panel already adapts per role
+  (owner/admin links, employee permissions, reports/branches/settings by permission; customers use /account).
+- 14 (done): /install guide (Android, iPhone, Windows/Mac) + "This device": count of records saved offline and a
+  button to remove them; signing out removes them automatically (shared devices). FIXED privacy gap: offline
+  copies of record pages/PDFs used to stay on the device after sign-out. Verified on a production build:
+  tests/device-data.e2e.mjs.
+- 15 (done): Settings → Your data: download all of the organisation's records and documents (one file, no
+  accounts/passwords, no other organisation; header lists table counts) and "Check a backup file" (complete /
+  incomplete / damaged, nothing restored). Verified: tests/org-export.e2e.mjs (10). Documents stay readable and
+  are never deleted when a licence expires: tests/readonly-docs.e2e.mjs (7).
+- 16 (done): README rewritten; docs/OWNER-GUIDE.md, docs/OPERATIONS.md, docs/SECURITY.md, docs/API.md.
+
+## Follow-ups (not done)
+- Rate limits on sign-up and password-reset requests (sign-in and two-step codes are limited).
+- Customer invite by email (needs RESEND_API_KEY); reminders are built but inactive until it is set.
+- Legal templates must be reviewed by a lawyer, then published from Platform → Legal documents.
+- Production: nothing deployed. Needs owner approval → production backup → db:migrate → push to main.
 - 7c (done): organisation name/logo/colour on the immigration PDF (header + footer); family PDF unchanged.
   Verified by generating both PDFs and extracting their text. 7d: customer invite by email (needs Resend, phase 11).
 - Then phases 8-16 as listed.

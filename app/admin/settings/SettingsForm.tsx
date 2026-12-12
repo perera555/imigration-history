@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { SubmitButton } from "@/components/SubmitButton";
 import { saveOrganizationSettings } from "@/lib/org-actions";
 
-export function SettingsForm({ name, displayName, primaryColor, logoUrl }: { name: string; displayName: string; primaryColor: string; logoUrl: string | null }) {
+export function SettingsForm({ name, displayName, primaryColor, logoUrl, locale }: { name: string; displayName: string; primaryColor: string; logoUrl: string | null; locale: "en" | "si" }) {
   const [state, action] = useActionState(saveOrganizationSettings, undefined);
   return (
     <form action={action} className="space-y-5">
@@ -16,6 +16,13 @@ export function SettingsForm({ name, displayName, primaryColor, logoUrl }: { nam
         <label>
           <span className="field-label">Name shown to your customers</span>
           <input name="displayName" defaultValue={displayName === name ? "" : displayName} className="field" placeholder={name} />
+        </label>
+        <label>
+          <span className="field-label">Email language</span>
+          <select name="locale" defaultValue={locale} className="field">
+            <option value="en">English</option>
+            <option value="si">සිංහල (Sinhala)</option>
+          </select>
         </label>
         <label>
           <span className="field-label">Brand colour</span>

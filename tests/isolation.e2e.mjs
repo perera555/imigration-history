@@ -8,7 +8,7 @@
 import postgres from "postgres";
 import { SignJWT } from "jose";
 
-const BASE = process.argv[2] ?? "http://localhost:3000";
+const BASE = process.argv[2] ?? process.env.BASE_URL ?? "http://localhost:3000";
 const sql = postgres(process.env.DATABASE_URL, { max: 1, onnotice() {} });
 const secret = new TextEncoder().encode(process.env.SESSION_SECRET);
 const cookieFor = async (id, email) =>

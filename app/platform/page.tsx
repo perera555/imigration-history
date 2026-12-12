@@ -22,6 +22,9 @@ export default function PlatformPage() {
           <p className="mt-1 text-ink-soft">Organisations, plans and licence keys for every customer of the platform.</p>
         </div>
         <div className="ml-auto flex flex-wrap gap-2">
+          <Link href="/platform/legal" className="btn btn-ghost">
+            ⚖️ Legal documents
+          </Link>
           <Link href="/admin" className="btn btn-ghost">
             ← Admin panel
           </Link>

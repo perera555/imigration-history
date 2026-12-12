@@ -38,8 +38,35 @@ export async function saveOrganizationSettings(_: OrgState, form: FormData): Pro
   }
   if (form.get("removeLogo") === "on") branding.logoUrl = null;
 
-  await prisma().organization.update({ where: { id: org.id }, data: { name, branding: branding as object } });
+  const locale = form.get("locale") === "si" ? "si" : "en";
+  const settings = { ...((org.settings ?? {}) as Record<string, unknown>), locale };
+  await prisma().organization.update({ where: { id: org.id }, data: { name, branding: branding as object, settings } });
   await audit(session, "organization.settings_changed", { type: "organization", id: org.id });
   refresh();
   return { ok: "Settings saved." };
+}
+
+export type VerifyState = { error?: string; ok?: string } | undefined;
+
+/** Checks an export / backup file for completeness without restoring anything. */
+export async function verifyBackupFile(_: VerifyState, form: FormData): Promise<VerifyState> {
+  const session = await requireAdmin();
+  if (!hasPermission(session, "settings.manage")) redirect("/admin");
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a backup file." };
+  if (file.size > 500 * 1024 * 1024) return { error: "File is too large to check here." };
+  const bytes = Buffer.from(await file.arrayBuffer());
+  let text: string;
+  try {
+    text = bytes[0] === 0x1f && bytes[1] === 0x8b ? (await import("node:zlib")).gunzipSync(bytes).toString("utf8") : bytes.toString("utf8");
+  } catch {
+    return { error: "The file is damaged (could not be decompressed)." };
+  }
+  const { verifyBackup } = await import("./backup");
+  const r = verifyBackup(text);
+  if (!r.ok) return { error: r.error };
+  const n = (t: string) => r.counts[t] ?? 0;
+  return {
+    ok: `${r.checked ? "Complete" : "Readable (older file without counts)"} — ${n("profiles")} travellers, ${n("trips")} trips, ${n("visas")} visas, ${n("passport_documents") + n("visa_documents") + n("boarding_passes") + n("passport_pages") + n("visa_pages")} documents${r.organization ? ` from ${r.organization}` : ""}, saved ${r.exportedAt.slice(0, 10)}.`,
+  };
 }

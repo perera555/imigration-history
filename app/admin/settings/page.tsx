@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { hasPermission, requireAdmin } from "@/lib/session";
 import { getBranding } from "@/lib/branding";
 import { SettingsForm } from "./SettingsForm";
+import { VerifyBackupForm } from "./DataForms";
 
 export const metadata: Metadata = { title: "Organisation settings" };
 
@@ -32,8 +33,21 @@ async function Settings() {
   const b = await getBranding(session.organizationId);
   if (!b) redirect("/admin");
   return (
-    <section className="panel p-6 sm:p-8">
-      <SettingsForm name={b.name} displayName={b.displayName} primaryColor={b.primaryColor ?? ""} logoUrl={b.logoUrl} />
-    </section>
+    <>
+      <section className="panel p-6 sm:p-8">
+        <SettingsForm name={b.name} displayName={b.displayName} primaryColor={b.primaryColor ?? ""} logoUrl={b.logoUrl} locale={b.locale} />
+      </section>
+      <section className="panel space-y-4 p-6 sm:p-8">
+        <h2 className="font-serif text-xl font-bold text-navy">Your data</h2>
+        <p className="text-sm text-ink-soft">
+          Download every traveller record and document of your organisation as one file — keep it as your own backup. Your records are
+          never deleted, even if your licence ends.
+        </p>
+        <a href="/api/org/export" className="btn btn-primary" data-export>
+          ⬇ Download all our data
+        </a>
+        <VerifyBackupForm />
+      </section>
+    </>
   );
 }

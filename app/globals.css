@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
+  --heading: #0b1f3a;
   --paper: #f5f2eb;
   --paper-2: #ece6d8;
   --ink: #0f1b2d;
@@ -13,6 +15,37 @@
   --card: #fffdf8;
   --danger: #b4232f;
   --ok: #1d7a4e;
+}
+
+/* Dark mode: set by the theme switch (data-theme on <html>; "system" follows the device). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --heading: #e3ebf7;
+  --paper: #0c1320;
+  --paper-2: #152034;
+  --ink: #e6e9ef;
+  --ink-soft: #a3adbd;
+  --navy: #10284a;
+  --navy-2: #1d4a85;
+  --gold: #d4b25c;
+  --gold-soft: #5c4d24;
+  --line: #2a3650;
+  --card: #121c2c;
+  --danger: #f07a83;
+  --ok: #57c995;
+}
+/* Headings use "navy" text; in dark mode they need a light colour. Unlayered, so it beats utilities. */
+:root[data-theme="dark"] .text-navy {
+  color: var(--heading);
+}
+:root[data-theme="dark"] .bg-white:not(img) {
+  background-color: var(--card);
+}
+:root[data-theme="dark"] .bg-amber-50 {
+  background-color: #2b2410;
+}
+:root[data-theme="dark"] .text-amber-900 {
+  color: #f3dc9a;
 }
 
 @theme inline {
