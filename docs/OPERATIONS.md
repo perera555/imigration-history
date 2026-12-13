@@ -18,7 +18,7 @@ Set in `.env.local` (local) and in Vercel → Settings → Environment Variables
 | `RESEND_API_KEY`, `EMAIL_FROM` | optional | Password-reset and expiry-reminder emails. Without it, no email is sent (reminders return 503) |
 | `PADDLE_ENV`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` | optional | Payments. Billing stays inactive until set |
 | `SIGNUP_MODE` | optional | `own-organization`: new sign-ups get their own organisation |
-| `BACKUP_DIR` | optional, local | Where `npm run db:backup` saves files |
+| `BACKUP_DIR` | optional, local | Where `npm run db:backup` saves files (default `private-files/Database backups`, git-ignored) |
 
 ## Deploying
 

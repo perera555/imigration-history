@@ -22,8 +22,8 @@ const arg = (name) => {
 };
 const url = arg("--url") ?? process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set.");
-// --out, else BACKUP_DIR (e.g. set in .env.local), else ../imigration-history-backups next to the project.
-const outDir = path.resolve(arg("--out") ?? (process.env.BACKUP_DIR || path.join(process.cwd(), "..", "imigration-history-backups")));
+// --out, else BACKUP_DIR, else private-files/Database backups inside the project (git-ignored).
+const outDir = path.resolve(arg("--out") ?? (process.env.BACKUP_DIR || path.join(process.cwd(), "private-files", "Database backups")));
 mkdirSync(outDir, { recursive: true });
 
 const sql = postgres(url, { max: 1, onnotice: () => {} });

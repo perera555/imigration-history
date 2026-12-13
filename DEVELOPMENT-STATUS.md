@@ -21,7 +21,7 @@ Started: 2026-12-09.
 ## Phase checklist
 - [x] 0. Backups: local DB full backup, verified by test restore (`scripts/db-backup.mjs`,
       `scripts/db-restore.mjs`); git bundle of all history. Stored outside the repo in
-      `BACKUP_DIR` (local: Next.js/Immigration History/Database backups), default `../imigration-history-backups/`.
+      `private-files/Database backups/` inside the project (git-ignored; override with `BACKUP_DIR`).
 - [x] 1. Prisma 7.10.1 + ESLint; migrations `0_baseline` (existing schema) and `1_commercial_platform`
       (transactional). `npm run db:migrate` = backup → baseline existing DB → `prisma migrate deploy`.
       Applied to the LOCAL database only; existing rows verified unchanged.
