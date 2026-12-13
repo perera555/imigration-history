@@ -97,7 +97,8 @@ export async function requireAuth(): Promise<Account> {
 export async function requireAdmin(): Promise<Account> {
   const session = await getSession();
   if (!session) redirect("/login?as=admin");
-  if (session.role !== "admin") redirect("/account");
+  // A signed-in user opening the admin panel gets the admin sign-in (to switch account).
+  if (session.role !== "admin") redirect("/login?as=admin");
   return session;
 }
 

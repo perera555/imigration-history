@@ -11,6 +11,8 @@ import { OrgBadge } from "@/components/OrgBadge";
 import { LegalAcceptBanner } from "@/components/LegalAcceptBanner";
 import { getBranding } from "@/lib/branding";
 import { prisma } from "@/lib/prisma";
+import { businessReport } from "@/lib/reports";
+import { getEntitlement } from "@/lib/licensing";
 import { ProfileBranchSelect } from "./branches/forms";
 
 export const metadata: Metadata = { title: "Admin" };
@@ -49,10 +51,77 @@ export default function AdminPage({ searchParams }: PageProps<"/admin">) {
           </form>
         </div>
       </div>
+      <Suspense fallback={<div className="panel h-32 animate-pulse" />}>
+        <Overview />
+      </Suspense>
       <Suspense fallback={<div className="panel h-48 animate-pulse" />}>
         <ProfileTable searchParams={searchParams} />
       </Suspense>
     </div>
+  );
+}
+
+/** Dashboard overview: totals, documents expiring in the next 90 days and the licence. */
+async function Overview() {
+  const session = await requireAdmin();
+  if (!hasPermission(session, "customers.read")) return null;
+  const [r, ent] = await Promise.all([businessReport(session.organizationId, 90), getEntitlement(session.organizationId)]);
+  const cards = [
+    { label: "Travellers", value: r.customers, icon: "👤" },
+    { label: "Trips", value: r.trips, icon: "✈️" },
+    { label: "Countries", value: r.countries, icon: "🌍" },
+    { label: "Visas", value: r.visas, icon: "🛂" },
+    { label: "Expiring in 90 days", value: r.expiring.length, icon: "⏰", warn: r.expiring.length > 0 },
+  ];
+  const licence =
+    ent.state === "active"
+      ? `${ent.planName} — active${ent.expiresAt ? ` until ${ent.expiresAt.toISOString().slice(0, 10)}` : ""}`
+      : ent.state === "free"
+        ? `${ent.planName} (free)`
+        : `${ent.planName} — ${ent.state} (records are read-only, nothing is deleted)`;
+  return (
+    <section className="space-y-4" aria-label="Overview" data-overview>
+      <h2 className="font-serif text-xl font-bold text-navy">Overview</h2>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {cards.map((c) => (
+          <div key={c.label} className={`panel p-4 ${c.warn ? "border-amber-300 bg-amber-50" : ""}`} data-stat={c.label}>
+            <p className="text-sm text-ink-soft">
+              {c.icon} {c.label}
+            </p>
+            <p className={`mt-1 text-3xl font-bold ${c.warn ? "text-amber-900" : "text-navy"}`}>{c.value}</p>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-3 lg:grid-cols-3">
+        <div className="panel p-4 lg:col-span-2">
+          <p className="font-semibold">⏰ Passports & visas expiring soon</p>
+          {r.expiring.length ? (
+            <ul className="mt-2 divide-y divide-line text-sm">
+              {r.expiring.slice(0, 5).map((e) => (
+                <li key={`${e.profileId}-${e.what}-${e.date}`} className="flex gap-3 py-2">
+                  <Link href={`/profiles/${e.profileId}`} className="font-medium underline-offset-2 hover:underline">
+                    {e.fullName}
+                  </Link>
+                  <span className="text-ink-soft">{e.what}</span>
+                  <span className="ml-auto font-mono">{e.date}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-ink-soft">Nothing expires in the next 90 days. ✅</p>
+          )}
+        </div>
+        <div className="panel p-4">
+          <p className="font-semibold">🔐 Licence</p>
+          <p className="mt-2 text-sm">{licence}</p>
+          {hasPermission(session, "reports.read") && (
+            <Link href="/admin/reports" className="btn btn-ghost mt-3">
+              📊 Full reports
+            </Link>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 
