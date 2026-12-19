@@ -150,13 +150,16 @@ Started: 2026-12-09.
   File routes accept ?s=<token> for files of that record only (lib/share.ts filesAccessDenied). Applied to the LOCAL
   database only. Verified: tests/share.e2e.mjs (21 checks), isolation e2e (19), ZIP checked with Python zipfile.
 
+- Backup check fixed (done): the scratch database is now built from the Prisma migrations (was the frozen
+  lib/schema.mjs, so every check failed once Prisma tables existed). Restores write only the backup's own
+  columns (new columns get their defaults) and keep the migrations' starter rows unless the backup has those
+  tables, so a pre-Prisma production backup restores like a migrated database. Dump + checksums run in one
+  read-only snapshot (no false failures from rows written meanwhile). Also fixed: the restore could drop the
+  backup's first line (opened before reading started). Verified: local backup x3, db:migrate, restore into a new
+  database, and a pre-Prisma database backed up, checked and restored.
+
 ## Follow-ups (not done)
 - Rate limits on sign-up and password-reset requests (sign-in and two-step codes are limited).
-- `scripts/db-backup.mjs` verification is broken since Prisma: the scratch database is built from the frozen
-  lib/schema.mjs, which lacks the Prisma tables (`_prisma_migrations`, organisations, …), so the restore fails
-  ("relation _prisma_migrations does not exist") and `npm run db:migrate` stops after writing the backup. The backup
-  file itself is written. 3_share_links was applied locally with `prisma migrate deploy` after such a backup.
-  Fix before the production migration.
 - Customer invite by email (needs RESEND_API_KEY); reminders are built but inactive until it is set.
 - Legal templates must be reviewed by a lawyer, then published from Platform → Legal documents.
 - Production: nothing deployed. Needs owner approval → production backup → db:migrate → push to main.
