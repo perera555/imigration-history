@@ -21,6 +21,7 @@ service (Individual, Business and Enterprise editions).
 
 | Read this | For |
 |---|---|
+| [docs/CUSTOMER-GUIDE.md](docs/CUSTOMER-GUIDE.md) | Customers: every page, step by step (the app footer's **Help** link opens the hosted copy) |
 | [docs/OWNER-GUIDE.md](docs/OWNER-GUIDE.md) | Running an organisation: staff, permissions, branches, reports, settings, data export |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Deploying, environment variables, database migrations, backups and restore, scheduled jobs |
 | [docs/SECURITY.md](docs/SECURITY.md) | How data is protected, and what to check before going live |

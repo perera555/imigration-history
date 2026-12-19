@@ -14,6 +14,9 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 const serif = Playfair_Display({ variable: "--font-serif", subsets: ["latin"], weight: ["600", "700"] });
 
+// Customer quick-start guide (shared view-only page). Override with NEXT_PUBLIC_HELP_URL.
+const HELP_URL = process.env.NEXT_PUBLIC_HELP_URL || "https://claude.ai/artifact/TX92i6uoTdZhVhnHinAVdG";
+
 export const metadata: Metadata = {
   title: { default: "Immigration History", template: "%s · Immigration History" },
   description: "Travel identity card and previous immigration history, ready to download as PDF.",
@@ -81,6 +84,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 <Link href="/legal/terms" className="hover:text-white">Terms</Link>
                 <Link href="/legal/privacy" className="hover:text-white">Privacy</Link>
                 <Link href="/install" className="hover:text-white">Install app</Link>
+                <a href={HELP_URL} target="_blank" rel="noopener noreferrer" className="hover:text-white">
+                  Help
+                </a>
               </p>
             </div>
             <Link href="/admin" className="btn btn-gold">
