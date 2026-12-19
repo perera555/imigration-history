@@ -158,6 +158,14 @@ Started: 2026-12-09.
   backup's first line (opened before reading started). Verified: local backup x3, db:migrate, restore into a new
   database, and a pre-Prisma database backed up, checked and restored.
 
+- Production migrated 2026-12-19 (owner-approved): backup taken read-only and checked by restoring it locally
+  (30 tables, counts match), then `prisma migrate deploy` applied 3_share_links. Deployed d89b56d before the
+  migration, so the live site briefly failed on the missing share_token column. Lesson: migrate first, then push.
+  Note: `next start` locally loads .env.production.local (production database); use the dev server for local tests.
+- Restore re-creates tables the app's schema doesn't make (production has Neon's sample table playing_with_neon).
+- PDF building moved to lib/pdf/render.tsx (record PDF + single boarding pass), used by both PDF routes and the
+  share ZIP, which no longer imports other route modules.
+
 ## Follow-ups (not done)
 - Rate limits on sign-up and password-reset requests (sign-in and two-step codes are limited).
 - Customer invite by email (needs RESEND_API_KEY); reminders are built but inactive until it is set.

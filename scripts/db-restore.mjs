@@ -97,6 +97,14 @@ export async function restoreInto(sql, file) {
       if (!header) {
         header = JSON.parse(line);
         if (header.backup !== "immigration-history-full") throw new Error("Not a full backup file.");
+        // Tables in the backup that the app's schema doesn't make (e.g. a host's sample table): re-created from the
+        // backup's column list, so nothing is lost.
+        const existing = new Set(await listTables(tx));
+        for (const t of header.tables.filter((t) => !existing.has(t))) {
+          const cols = (header.columns ?? []).filter((c) => (c.tableName ?? c.table_name) === t);
+          if (!cols.length) throw new Error(`Backup has table ${t} but no column list for it.`);
+          await tx.unsafe(`create table ${q(t)} (${cols.map((c) => `${q(c.columnName ?? c.column_name)} ${c.type}`).join(", ")})`);
+        }
         // Columns in the backup that the current schema no longer creates (kept, never lost).
         for (const c of header.columns ?? []) {
           await tx.unsafe(`alter table "${c.tableName ?? c.table_name}" add column if not exists "${c.columnName ?? c.column_name}" ${c.type}`);
