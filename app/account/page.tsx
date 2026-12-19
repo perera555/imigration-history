@@ -18,6 +18,8 @@ import { ProfileEditor } from "@/components/ProfileEditor";
 import { PdfButtons } from "@/components/PdfButtons";
 import { UpdateButton } from "@/components/UpdateButton";
 import { ChangePasswordForm } from "./ChangePasswordForm";
+import { ShareLinkPanel } from "@/components/ShareLinkPanel";
+import { shareTokenFor } from "@/lib/share";
 
 export const metadata: Metadata = { title: "My account" };
 
@@ -43,7 +45,9 @@ async function Account({ searchParams }: { searchParams: PageProps<"/account">["
         getPassportPages(session.profileId),
       ])
     : [null, [], [], [], [], []];
-  const passportDocs = session.profileId ? await getPassportDocuments(session.profileId) : [];
+  const [passportDocs, shareToken] = session.profileId
+    ? await Promise.all([getPassportDocuments(session.profileId), shareTokenFor(session.profileId)])
+    : [[], null];
 
   return (
     <div className="space-y-8">
@@ -62,6 +66,9 @@ async function Account({ searchParams }: { searchParams: PageProps<"/account">["
               </Link>
               <UpdateButton profileId={profile.id} />
               <PdfButtons profileId={profile.id} />
+              <a href="#share" className="btn btn-ghost">
+                Share link
+              </a>
             </>
           )}
           <form action={logout}>
@@ -98,6 +105,7 @@ async function Account({ searchParams }: { searchParams: PageProps<"/account">["
           <BoardingPassSection profileId={profile.id} holder={profile.fullName} passes={passes} trips={boardingTrips(trips)} canDelete={false} />
           {/* All my PDFs & documents: at the bottom of the page */}
           <DocumentsPanel profileId={profile.id} />
+          <ShareLinkPanel profileId={profile.id} token={shareToken} />
         </>
       ) : (
         <div className="panel p-10 text-center text-ink-soft">

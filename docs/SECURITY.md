@@ -10,6 +10,10 @@
   rate-limited yet — planned.)
 - **Documents**: served only to signed-in people with access, with `private, no-store` headers. Records saved for
   offline use are removed from the device on sign-out.
+- **Share links**: off by default. A customer (or an admin) can create a secret link (random 32-byte token) that
+  opens that one record and all its documents without signing in, including a ZIP download of everything. File
+  links accept the token only for files of the same record. Turning sharing off or making a new link stops the old
+  link at once; creating, replacing and stopping links is in the audit log.
 - **Licences**: only a hash of each licence key and API key is stored; keys are shown once.
 - **Payments**: Paddle webhooks are verified (HMAC signature, 5-minute window) and processed once.
 - **Audit log**: sign-ins, changes, exports, key and billing actions are recorded per organisation.

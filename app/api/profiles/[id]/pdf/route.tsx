@@ -3,6 +3,7 @@ import { streamBytes } from "@/lib/stream-bytes";
 import { getProfile, getTrips, getVisas, getBoardingPasses, getStays, boardingTrips } from "@/lib/data";
 import { canAccessProfile, getSession } from "@/lib/session";
 import { getDb } from "@/lib/db";
+import { profileIdForShare } from "@/lib/share";
 import { flagPng, isSchengen } from "@/lib/countries";
 import { pdfBrandForProfile } from "@/lib/branding";
 import { ImmigrationPdf, type PdfBoardingPass } from "@/lib/pdf/ImmigrationPdf";
@@ -42,7 +43,9 @@ export async function GET(request: Request, ctx: RouteContext<"/api/profiles/[id
   const [profile, trips, visas, passes, session] = await Promise.all([getProfile(id), getTrips(id), getVisas(id), getBoardingPasses(id), getSession()]);
   if (!profile) return Response.json({ error: "Not found" }, { status: 404 });
   // Hotels and boarding passes are private: only the owner and admins get them in the PDF.
-  const canSeePrivate = !!session && (await canAccessProfile(session, id, "documents"));
+  // A valid share link of this record (?s=<token>) counts as the owner's permission.
+  const canSeePrivate =
+    (!!session && (await canAccessProfile(session, id, "documents"))) || (await profileIdForShare(url.searchParams.get("s"))) === id;
   if (!canSeePrivate) {
     parts.stays = false;
     parts.boarding = false;

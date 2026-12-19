@@ -140,6 +140,8 @@ model profiles {
   citizenship          String?
   other_citizenship    String?
   tin                  String?
+  /// Secret share link token (NULL = sharing off). Anyone with the link can view the record and its documents.
+  share_token          String?              @unique
   admins               admins[]
   boarding_passes      boarding_passes[]
   passport_documents   passport_documents[]

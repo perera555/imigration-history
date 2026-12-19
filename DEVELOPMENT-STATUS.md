@@ -144,8 +144,19 @@ Started: 2026-12-09.
   are never deleted when a licence expires: tests/readonly-docs.e2e.mjs (7).
 - 16 (done): README rewritten; docs/OWNER-GUIDE.md, docs/OPERATIONS.md, docs/SECURITY.md, docs/API.md.
 
+- Share links (done): migration `3_share_links` (profiles.share_token, unique, NULL = off). Account page → "Share my
+  record": create / copy / make new / turn off; three links: Download (ZIP of the complete PDF + every document,
+  lib/zip.ts), Page (/share/<token>: card, insights, history, visas, all documents) and PDF (complete record PDF).
+  File routes accept ?s=<token> for files of that record only (lib/share.ts filesAccessDenied). Applied to the LOCAL
+  database only. Verified: tests/share.e2e.mjs (21 checks), isolation e2e (19), ZIP checked with Python zipfile.
+
 ## Follow-ups (not done)
 - Rate limits on sign-up and password-reset requests (sign-in and two-step codes are limited).
+- `scripts/db-backup.mjs` verification is broken since Prisma: the scratch database is built from the frozen
+  lib/schema.mjs, which lacks the Prisma tables (`_prisma_migrations`, organisations, …), so the restore fails
+  ("relation _prisma_migrations does not exist") and `npm run db:migrate` stops after writing the backup. The backup
+  file itself is written. 3_share_links was applied locally with `prisma migrate deploy` after such a backup.
+  Fix before the production migration.
 - Customer invite by email (needs RESEND_API_KEY); reminders are built but inactive until it is set.
 - Legal templates must be reviewed by a lawyer, then published from Platform → Legal documents.
 - Production: nothing deployed. Needs owner approval → production backup → db:migrate → push to main.

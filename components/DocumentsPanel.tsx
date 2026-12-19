@@ -2,6 +2,7 @@ import { getBoardingPasses, getPassportDocuments, getStays, getVisas, formatShor
 import { countryName } from "@/lib/countries";
 import { visaTypeName } from "@/lib/visa-types";
 import { STAY_ICON } from "@/lib/stay-kinds";
+import { shareQuery } from "@/lib/share";
 
 type Doc = { key: string; icon: string; title: string; detail: string; view: string; download?: string };
 
@@ -9,9 +10,11 @@ const sizeText = (n: number) => (n >= 1_000_000 ? `${(n / 1_048_576).toFixed(1)}
 
 /**
  * "All my PDFs & documents": every saved file of this record in one place, right below the travel card.
- * Private: only render it for the record's owner and admins.
+ * Private: only render it for the record's owner and admins, or on the record's share page (with `share`,
+ * every link carries the share token so it opens without signing in).
  */
-export async function DocumentsPanel({ profileId }: { profileId: string }) {
+export async function DocumentsPanel({ profileId, share }: { profileId: string; share?: string }) {
+  const link = (u: string) => (share ? `${u}${u.includes("?") ? "&" : "?"}${shareQuery(share)}` : u);
   const [passports, visas, passes, stays] = await Promise.all([
     getPassportDocuments(profileId),
     getVisas(profileId),
@@ -28,8 +31,8 @@ export async function DocumentsPanel({ profileId }: { profileId: string }) {
           icon: "🗂️",
           title: "Complete travel record (PDF)",
           detail: "Travel card, immigration record, hotels, visas and boarding passes",
-          view: `/api/profiles/${profileId}/pdf?view=1`,
-          download: `/api/profiles/${profileId}/pdf`,
+          view: link(`/api/profiles/${profileId}/pdf?view=1`),
+          download: link(`/api/profiles/${profileId}/pdf`),
         },
       ],
     },
@@ -40,8 +43,8 @@ export async function DocumentsPanel({ profileId }: { profileId: string }) {
         icon: "📕",
         title: `Passport ${p.passportNumber}`,
         detail: `${p.pageCount ? `${p.pageCount} pages · ` : ""}${sizeText(p.size)}`,
-        view: `/api/passport-documents/${p.id}`,
-        download: `/api/passport-documents/${p.id}?download=1`,
+        view: link(`/api/passport-documents/${p.id}`),
+        download: link(`/api/passport-documents/${p.id}?download=1`),
       })),
     },
     {
@@ -54,8 +57,8 @@ export async function DocumentsPanel({ profileId }: { profileId: string }) {
                 icon: "🛂",
                 title: `${countryName(v.countryCode)} visa${v.visaNumber ? ` · ${v.visaNumber}` : ""}`,
                 detail: [v.visaType && visaTypeName(v.countryCode, v.visaType),v.issueDate && `issued ${formatShortDate(v.issueDate)}`, v.documentName].filter(Boolean).join(" · "),
-                view: `/api/visas/${v.id}/document`,
-                download: `/api/visas/${v.id}/document?download=1`,
+                view: link(`/api/visas/${v.id}/document`),
+                download: link(`/api/visas/${v.id}/document?download=1`),
               },
             ]
           : []),
@@ -64,8 +67,8 @@ export async function DocumentsPanel({ profileId }: { profileId: string }) {
           icon: "📄",
           title: `${countryName(v.countryCode)} visa · page ${i + 1}`,
           detail: p.fileName,
-          view: `/api/visa-pages/${p.id}`,
-          download: `/api/visa-pages/${p.id}?download=1`,
+          view: link(`/api/visa-pages/${p.id}`),
+          download: link(`/api/visa-pages/${p.id}?download=1`),
         })),
       ]),
     },
@@ -76,8 +79,8 @@ export async function DocumentsPanel({ profileId }: { profileId: string }) {
         icon: "✈️",
         title: `${b.flightNumber || "Boarding pass"}${b.fromAirport || b.toAirport ? ` · ${b.fromAirport || "?"} → ${b.toAirport || "?"}` : ""}`,
         detail: [b.flightDate && formatShortDate(b.flightDate), b.airline, b.hasFile ? b.fileName : "real-size PDF"].filter(Boolean).join(" · "),
-        view: b.hasFile ? `/api/boarding/${b.id}/file` : `/api/boarding/${b.id}/pdf`,
-        download: b.hasFile ? `/api/boarding/${b.id}/file?download=1` : `/api/boarding/${b.id}/pdf`,
+        view: link(b.hasFile ? `/api/boarding/${b.id}/file` : `/api/boarding/${b.id}/pdf`),
+        download: link(b.hasFile ? `/api/boarding/${b.id}/file?download=1` : `/api/boarding/${b.id}/pdf`),
       })),
     },
     {
@@ -89,8 +92,8 @@ export async function DocumentsPanel({ profileId }: { profileId: string }) {
           icon: STAY_ICON[s.kind] ?? "🏨",
           title: s.name,
           detail: [s.city, s.checkIn && formatShortDate(s.checkIn), s.fileName].filter(Boolean).join(" · "),
-          view: `/api/stays/${s.id}/file`,
-          download: `/api/stays/${s.id}/file?download=1`,
+          view: link(`/api/stays/${s.id}/file`),
+          download: link(`/api/stays/${s.id}/file?download=1`),
         })),
     },
   ];
@@ -101,7 +104,7 @@ export async function DocumentsPanel({ profileId }: { profileId: string }) {
       <div className="flex flex-wrap items-end gap-2">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold">Documents</p>
-          <h2 className="mt-1 font-serif text-xl font-bold text-navy">All my PDFs &amp; documents</h2>
+          <h2 className="mt-1 font-serif text-xl font-bold text-navy">{share ? "PDFs & documents" : "All my PDFs & documents"}</h2>
         </div>
         <span className="ml-auto rounded-full bg-paper-2 px-3 py-1 text-xs font-semibold text-ink-soft">
           {count} file{count === 1 ? "" : "s"}
