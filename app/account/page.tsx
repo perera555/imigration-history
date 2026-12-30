@@ -19,6 +19,7 @@ import { PdfButtons } from "@/components/PdfButtons";
 import { UpdateButton } from "@/components/UpdateButton";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 import { ShareLinkPanel } from "@/components/ShareLinkPanel";
+import { LatestHistory } from "@/components/LatestHistory";
 import { shareTokenFor } from "@/lib/share";
 
 export const metadata: Metadata = { title: "My account" };
@@ -91,6 +92,7 @@ async function Account({ searchParams }: { searchParams: PageProps<"/account">["
             <TravelCard profile={profile} />
             <StatsBar stats={travelStats(trips)} />
           </section>
+          <LatestHistory trips={trips} />
           <ProfileEditor profile={profile} trips={trips} visas={visas} stays={visitStays(stays)} canDelete={false} />
           <PassportPagesSection profileId={profile.id} current={profile.passportNumber} previous={profile.previousPassports} pages={passportPages} documents={passportDocs} canDelete={false} />
           <section className="space-y-4">

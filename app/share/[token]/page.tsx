@@ -10,6 +10,7 @@ import { VisaList } from "@/components/VisaList";
 import { DocumentsPanel } from "@/components/DocumentsPanel";
 import { ProfileSkeleton } from "@/components/ProfileDetail";
 import { TravelInsights } from "@/components/TravelInsights";
+import { LatestHistory } from "@/components/LatestHistory";
 
 export const metadata: Metadata = { title: "Shared travel record", referrer: "no-referrer" };
 
@@ -56,6 +57,8 @@ async function Shared({ params }: { params: PageProps<"/share/[token]">["params"
         <TravelCard profile={profile} />
         <StatsBar stats={travelStats(trips)} />
       </div>
+
+      <LatestHistory trips={trips} />
 
       {/* Expiry alerts, timeline by year and countries visited */}
       <TravelInsights profile={profile} trips={trips} visas={visas} />

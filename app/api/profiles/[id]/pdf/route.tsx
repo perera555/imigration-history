@@ -7,15 +7,16 @@ export async function GET(request: Request, ctx: RouteContext<"/api/profiles/[id
   // ?view=1 opens the PDF in the browser; otherwise it downloads.
   const url = new URL(request.url);
   const inline = url.searchParams.get("view") === "1";
-  // ?parts=card,record,stays,visas,boarding chooses what to include (default: everything). ?only=visas = card + visas.
+  // ?parts=card,latest,record,stays,visas,boarding chooses what to include (default: everything). ?only=visas = card + visas.
   const requested = (url.searchParams.get("parts") ?? "").split(",").map((p) => p.trim());
-  const ALL = ["card", "record", "stays", "visas", "boarding"];
+  const ALL = ["card", "latest", "record", "stays", "visas", "boarding"];
   const parts: RecordParts =
     url.searchParams.get("only") === "visas"
       ? { card: true, record: false, visas: true }
       : requested.some((p) => ALL.includes(p))
         ? {
             card: requested.includes("card"),
+            latest: requested.includes("latest"),
             record: requested.includes("record"),
             stays: requested.includes("stays"),
             visas: requested.includes("visas"),

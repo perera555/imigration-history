@@ -5,6 +5,7 @@ import { toast } from "./Toaster";
 
 const PARTS = [
   { key: "card", label: "Travel card", hint: "Photo and personal details" },
+  { key: "latest", label: "Latest immigration history", hint: "Trips of the last 12 months (or the latest year)" },
   { key: "record", label: "Immigration record", hint: "Table of all countries and visits" },
   { key: "stays", label: "Hotels & Airbnb", hint: "Table of every place stayed" },
   { key: "visas", label: "Visa record", hint: "Table of all visas, incl. Schengen" },
@@ -16,7 +17,7 @@ type PartKey = (typeof PARTS)[number]["key"];
 /** "PDF" button: asks which parts to include, then View (new tab) or Download. */
 export function PdfButtons({ profileId }: { profileId: string }) {
   const [open, setOpen] = useState(false);
-  const [chosen, setChosen] = useState<Record<PartKey, boolean>>({ card: true, record: true, stays: true, visas: true, boarding: true });
+  const [chosen, setChosen] = useState<Record<PartKey, boolean>>({ card: true, latest: true, record: true, stays: true, visas: true, boarding: true });
   const allOn = PARTS.every((p) => chosen[p.key]);
   const ref = useRef<HTMLDivElement>(null);
 

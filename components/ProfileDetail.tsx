@@ -10,6 +10,7 @@ import { DocumentsPanel } from "./DocumentsPanel";
 import { LiveRefresh } from "./LiveRefresh";
 import { HistoryTable, StatsBar } from "./HistoryTable";
 import { TravelInsights } from "./TravelInsights";
+import { LatestHistory } from "./LatestHistory";
 
 export function ProfileDetail({
   profile,
@@ -53,6 +54,8 @@ export function ProfileDetail({
         {showDocuments && <LiveRefresh profileId={profile.id} />}
         <StatsBar stats={travelStats(trips)} />
       </div>
+
+      <LatestHistory trips={trips} />
 
       <TravelInsights profile={profile} trips={trips} visas={visas} />
 

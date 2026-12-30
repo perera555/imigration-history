@@ -12,8 +12,8 @@ import { SingleBoardingPassPdf } from "@/lib/pdf/BoardingPassPdf";
  * Callers check access first; these functions only build the files.
  */
 
-export type RecordParts = { card: boolean; record: boolean; stays?: boolean; visas: boolean; boarding?: boolean };
-export const ALL_PARTS: RecordParts = { card: true, record: true, stays: true, visas: true, boarding: true };
+export type RecordParts = { card: boolean; record: boolean; stays?: boolean; visas: boolean; boarding?: boolean; latest?: boolean };
+export const ALL_PARTS: RecordParts = { card: true, latest: true, record: true, stays: true, visas: true, boarding: true };
 
 async function loadFlag(code: string): Promise<string | null> {
   try {
@@ -47,7 +47,7 @@ export async function renderRecordPdf(
 
   const codes = [
     ...new Set([
-      ...(only ? [] : trips.map((t) => t.countryCode)),
+      ...(only && !parts.latest ? [] : trips.map((t) => t.countryCode)),
       ...(only || !trips.some((t) => isSchengen(t.countryCode)) ? [] : ["EU"]),
       ...visas.map((v) => v.countryCode),
     ]),

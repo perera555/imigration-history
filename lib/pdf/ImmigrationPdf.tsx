@@ -22,6 +22,7 @@ import { countryName, isSchengen } from "@/lib/countries";
 import { visaTypeName } from "@/lib/visa-types";
 import { BP_WIDTH, BoardingPassView } from "./BoardingPassPdf";
 import { groupTravels } from "@/lib/travels";
+import { latestHistory } from "@/lib/insights";
 
 const NAVY = "#0b1f3a";
 const NAVY_2 = "#13315c";
@@ -128,7 +129,7 @@ function travelOrder<T extends { flightDate: string | null; bookingRef: string |
   return out;
 }
 
-export type PdfParts ={ card: boolean; record: boolean; visas: boolean; boarding?: boolean; stays?: boolean };
+export type PdfParts = { card: boolean; record: boolean; visas: boolean; boarding?: boolean; stays?: boolean; latest?: boolean };
 export type PdfBoardingPass = BoardingPass & { image: string | null; tripLabel: string | null };
 
 export function ImmigrationPdf({
@@ -246,6 +247,58 @@ export function ImmigrationPdf({
       </View>
     </View>
   );
+  // Latest immigration history: trips of the last 12 months (or the latest year with trips), newest first.
+  const latest = parts.latest ? latestHistory(trips) : null;
+  const latestSection = latest ? (
+    <View style={{ marginTop: 14 }}>
+      <Text style={s.sectionTitle} minPresenceAhead={60}>
+        Latest Immigration History
+      </Text>
+      <Text style={[s.generated, { marginBottom: 6 }]}>
+        {latest.mode === "12m"
+          ? `Last 12 months: ${formatDate(latest.from)} to ${formatDate(latest.to)}`
+          : `Latest travel year: ${latest.from.slice(0, 4)} (no trips in the last 12 months)`}
+      </Text>
+      <View style={[s.stats, { marginTop: 0, marginBottom: 8 }]}>
+        {[
+          ["TRIPS", String(latest.trips.length)],
+          ["COUNTRIES", String(latest.countries)],
+          ["DAYS ABROAD", String(latest.daysAbroad)],
+        ].map(([label, value]) => (
+          <View key={label} style={s.stat}>
+            <Text style={s.statLabel}>{label}</Text>
+            <Text style={s.statValue}>{value}</Text>
+          </View>
+        ))}
+      </View>
+      <View style={s.thead}>
+        <Text style={[s.th, { width: "28%" }]}>COUNTRY</Text>
+        <Text style={[s.th, { width: "16%" }]}>DEPARTURE</Text>
+        <Text style={[s.th, { width: "16%" }]}>RETURN</Text>
+        <Text style={[s.th, { width: "10%" }]}>DAYS</Text>
+        <Text style={[s.th, { width: "30%" }]}>PURPOSE</Text>
+      </View>
+      {latest.trips.map((t, i) => (
+        <View key={t.id} style={[s.group, { alignItems: "center" }, i % 2 ? { backgroundColor: PAPER } : {}]} wrap={false}>
+          <View style={[s.cell, { width: "28%", flexDirection: "row", alignItems: "center" }]}>
+            {flags[t.countryCode] && (
+              // eslint-disable-next-line jsx-a11y/alt-text
+              <Image src={flags[t.countryCode]!} style={[s.flag, { marginBottom: 0, marginRight: 5, width: 18, height: 12 }]} />
+            )}
+            <Text style={{ fontFamily: "Helvetica-Bold" }}>
+              {countryName(t.countryCode)}
+              {t.city ? <Text style={{ fontFamily: "Helvetica", color: MUTED }}>{` · ${t.city}`}</Text> : null}
+            </Text>
+          </View>
+          <Text style={[s.cell, { width: "16%" }]}>{formatDate(t.departureDate)}</Text>
+          <Text style={[s.cell, { width: "16%" }]}>{t.returnDate ? formatDate(t.returnDate) : "Still abroad"}</Text>
+          <Text style={[s.cell, { width: "10%" }]}>{tripDuration(t) ?? "—"}</Text>
+          <Text style={[s.cell, { width: "30%" }]}>{t.purpose || "—"}</Text>
+        </View>
+      ))}
+    </View>
+  ) : null;
+
   // Hotels & Airbnb table: full stays, plus hotels typed on visits in the immigration record.
   const stayRows = [
     ...stays.map((st) => ({
@@ -431,7 +484,7 @@ export function ImmigrationPdf({
       </View>
     ) : null;
   /** The boarding passes PDF on its own: real-size passes for printing. */
-  const boardingOnly = !parts.card && !parts.record && !parts.visas && !parts.stays;
+  const boardingOnly = !parts.card && !parts.record && !parts.visas && !parts.stays && !latest;
 
   const footer = (
     <View style={s.footer} fixed>
@@ -577,7 +630,8 @@ export function ImmigrationPdf({
           </View>
         </View>
 
-        {/* Everything flows on without empty space: immigration record → visa record → hotels */}
+        {/* Everything flows on without empty space: latest history → immigration record → visa record → hotels */}
+        {latestSection}
         {parts.record && <View style={{ marginTop: 14 }}>{recordBody(false)}</View>}
         {parts.visas && visasSection}
         {parts.stays && <View style={{ marginTop: 18 }}>{staysSection}</View>}
@@ -585,9 +639,10 @@ export function ImmigrationPdf({
         {footer}
       </Page>
       )}
-      {!parts.card && (parts.record || parts.visas || parts.stays) && (
+      {!parts.card && (parts.record || parts.visas || parts.stays || latest) && (
         <Page size="A4" style={s.page}>
           {titleRow}
+          {latestSection}
           {/* The record's table header repeats on each page only when nothing follows it. */}
           {parts.record && recordBody(!parts.visas && !parts.stays)}
           {parts.visas && visasSection}
