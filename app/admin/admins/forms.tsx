@@ -75,7 +75,7 @@ export function PermissionsForm({ accountId, current }: { accountId: string; cur
       <div className="grid gap-2 sm:grid-cols-2">
         {Object.entries(PERMISSIONS).map(([key, label]) => (
           <label key={key} className="flex items-center gap-2">
-            <input type="checkbox" name="permissions" value={key} defaultChecked={current.includes(key)} className="size-4 accent-[#2563eb]" />
+            <input type="checkbox" name="permissions" value={key} defaultChecked={current.includes(key)} className="size-4 accent-[#c9a54c]" />
             <span>{label}</span>
           </label>
         ))}
