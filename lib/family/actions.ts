@@ -194,6 +194,28 @@ export async function removeMember(familyId: string, memberId: string) {
   refresh();
 }
 
+// ───────── family share link (view only) ─────────
+
+/** Makes the family share link, or a new one (the old link stops working at once). */
+export async function createFamilyShareLink(familyId: string) {
+  const r = await manageable(familyId);
+  if ("error" in r) return;
+  const sql = await getDb();
+  await sql`update families set share_token = ${randomBytes(32).toString("base64url")}, updated_at = now() where id = ${familyId}`;
+  await audit(r.session, "family.share_link_created", { type: "family", id: familyId });
+  refresh();
+}
+
+/** Turns family sharing off: the link stops working at once. */
+export async function stopFamilyShareLink(familyId: string) {
+  const r = await manageable(familyId);
+  if ("error" in r) return;
+  const sql = await getDb();
+  await sql`update families set share_token = null, updated_at = now() where id = ${familyId}`;
+  await audit(r.session, "family.share_link_stopped", { type: "family", id: familyId });
+  refresh();
+}
+
 // ───────── invite link: people with their own account join themselves ─────────
 
 export async function createInviteLink(familyId: string) {

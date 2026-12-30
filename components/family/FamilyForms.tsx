@@ -9,9 +9,11 @@ import {
   addExistingMember,
   addNewMember,
   createFamily,
+  createFamilyShareLink,
   createInviteLink,
   joinFamily,
   renameFamily,
+  stopFamilyShareLink,
   stopInviteLink,
 } from "@/lib/family/actions";
 import { RELATIONSHIPS } from "@/lib/family/relationships";
@@ -276,5 +278,83 @@ export function JoinFamilyForm({ token }: { token: string }) {
       </SubmitButton>
       <Message state={state} />
     </form>
+  );
+}
+
+/** Family share link: view only (family page, family PDF, ZIP of everyone's record PDFs). Make, copy, renew or turn off. */
+export function FamilyShareLinkPanel({ familyId, token }: { familyId: string; token: string | null }) {
+  const [pending, start] = useTransition();
+  const [copied, setCopied] = useState("");
+  const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => "");
+  const links = token
+    ? [
+        { id: "family-share-page", label: "Page link", hint: "Opens the family card, trips, visas and hotels.", url: `${origin}/family/shared/${token}` },
+        { id: "family-share-pdf", label: "PDF link", hint: "Opens the family PDF straight away.", url: `${origin}/api/families/${familyId}/pdf?view=1&s=${token}` },
+        {
+          id: "family-share-zip",
+          label: "Download link",
+          hint: "Downloads one ZIP: the family PDF and each member's own record PDF.",
+          url: `${origin}/api/families/${familyId}/download?s=${token}`,
+        },
+      ]
+    : [];
+  const copy = async (id: string, url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(id);
+    } catch {
+      setCopied("");
+    }
+  };
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-ink-soft">
+        Links that let anyone who has them <b>view</b> this family: the family card, everyone&apos;s trips, visas and hotels, the
+        family PDF and each member&apos;s record PDF. Nobody can change anything with them. Passport scans and other uploaded
+        documents are not included. Send them only to people you trust (for example an embassy or travel agent), and turn
+        sharing off at any time.
+      </p>
+      {token ? (
+        <>
+          {links.map((l) => (
+            <div key={l.id} className="space-y-1.5">
+              <label htmlFor={l.id} className="block text-sm font-semibold text-navy">
+                {l.label} <span className="font-normal text-ink-soft">· {l.hint}</span>
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input id={l.id} readOnly value={l.url} onFocus={(e) => e.currentTarget.select()} className="field min-w-0 flex-1 font-mono text-sm" />
+                <button type="button" onClick={() => copy(l.id, l.url)} className="btn btn-gold">
+                  {copied === l.id ? "Copied ✓" : "Copy"}
+                </button>
+                {l.url && (
+                  <a href={`https://wa.me/?text=${encodeURIComponent(l.url)}`} target="_blank" rel="noopener" className="btn btn-ghost">
+                    WhatsApp
+                  </a>
+                )}
+              </div>
+            </div>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                if (confirm("Make new links? The old links stop working.")) start(() => createFamilyShareLink(familyId));
+              }}
+              className="btn btn-ghost"
+            >
+              New links
+            </button>
+            <button type="button" disabled={pending} onClick={() => start(() => stopFamilyShareLink(familyId))} className="btn btn-danger">
+              Turn off sharing
+            </button>
+          </div>
+        </>
+      ) : (
+        <button type="button" disabled={pending} onClick={() => start(() => createFamilyShareLink(familyId))} className="btn btn-gold">
+          {pending ? "Making links…" : "Create family share link"}
+        </button>
+      )}
+    </div>
   );
 }

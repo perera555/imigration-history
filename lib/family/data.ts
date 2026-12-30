@@ -16,6 +16,8 @@ export type FamilyRow = {
   name: string;
   createdBy: string | null;
   joinToken: string | null;
+  /** Family share link (view only). Show it only to people who manage the family. */
+  shareToken: string | null;
   createdAt: Date;
 };
 
@@ -45,7 +47,7 @@ const NONE: FamilyAccess = { view: false, manage: false, owner: false };
 export async function getFamily(id: string): Promise<FamilyRow | null> {
   if (!isUuid(id)) return null;
   const sql = await getDb();
-  const [row] = await sql<FamilyRow[]>`select id, organization_id, name, created_by, join_token, created_at from families where id = ${id}`;
+  const [row] = await sql<FamilyRow[]>`select id, organization_id, name, created_by, join_token, share_token, created_at from families where id = ${id}`;
   return row ?? null;
 }
 
@@ -66,13 +68,24 @@ export async function familyAccess(session: Account | null, family: FamilyRow | 
   return rows.length ? { view: true, manage: false, owner: false } : NONE;
 }
 
+const SHARE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+/** The family a share link opens, or null when the link is unknown or sharing was turned off. */
+export async function familyForShare(token: string | null | undefined): Promise<FamilyRow | null> {
+  if (!token || !SHARE_TOKEN.test(token)) return null;
+  const sql = await getDb();
+  const [row] = await sql<FamilyRow[]>`
+    select id, organization_id, name, created_by, join_token, share_token, created_at from families where share_token = ${token}`;
+  return row ?? null;
+}
+
 /** Families the account can open: staff see their organisation's, customers the ones they made or are in. */
 export async function listFamilies(session: Account): Promise<FamilySummary[]> {
   const sql = await getDb();
   const staff = session.role === "admin";
   if (staff && !hasPermission(session, "customers.read")) return [];
   const rows = await sql<(FamilyRow & { memberCount: number; photos: string[] | null })[]>`
-    select f.id, f.organization_id, f.name, f.created_by, f.join_token, f.created_at,
+    select f.id, f.organization_id, f.name, f.created_by, f.join_token, f.share_token, f.created_at,
            (select count(*)::int from family_members m where m.family_id = f.id) as member_count,
            (select array_agg(p.photo order by m.position, m.added_at) from family_members m join profiles p on p.id = m.profile_id
              where m.family_id = f.id and p.photo is not null) as photos

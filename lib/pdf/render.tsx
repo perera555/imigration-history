@@ -15,7 +15,7 @@ import { SingleBoardingPassPdf } from "@/lib/pdf/BoardingPassPdf";
 export type RecordParts = { card: boolean; record: boolean; stays?: boolean; visas: boolean; boarding?: boolean; latest?: boolean };
 export const ALL_PARTS: RecordParts = { card: true, latest: true, record: true, stays: true, visas: true, boarding: true };
 
-async function loadFlag(code: string): Promise<string | null> {
+export async function loadFlag(code: string): Promise<string | null> {
   try {
     const res = await fetch(flagPng(code, 80), { signal: AbortSignal.timeout(5000) });
     if (!res.ok) return null;

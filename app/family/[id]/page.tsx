@@ -8,7 +8,7 @@ import { addableRecords, familyAccess, getFamily, getFamilyMembers, getFamilyRec
 import { deleteFamily, leaveFamily, moveMember, removeMember, setRelationship } from "@/lib/family/actions";
 import { RELATIONSHIPS } from "@/lib/family/relationships";
 import { ConfirmButton, SubmitButton } from "@/components/SubmitButton";
-import { AddMemberPanel, InviteLinkPanel, RenameFamilyForm } from "@/components/family/FamilyForms";
+import { AddMemberPanel, FamilyShareLinkPanel, InviteLinkPanel, RenameFamilyForm } from "@/components/family/FamilyForms";
 import {
   FamilyAlerts,
   FamilyCard,
@@ -61,12 +61,35 @@ async function Family({ params }: { params: PageProps<"/family/[id]">["params"] 
           <p className="mt-3 text-xs font-semibold uppercase tracking-[0.25em] text-gold">Family</p>
           <h1 className="mt-1 font-serif text-3xl font-bold text-navy sm:text-4xl">{family.name}</h1>
         </div>
-        {access.manage && (
-          <a href="#add" className="btn btn-gold sm:ml-auto">
-            + Add member
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
+          <a href={`/api/families/${id}/pdf?view=1`} target="_blank" rel="noopener" className="btn btn-ghost">
+            View family PDF
           </a>
-        )}
+          <a href={`/api/families/${id}/pdf`} className="btn btn-ghost">
+            Download family PDF
+          </a>
+          <a href={`/api/families/${id}/download`} className="btn btn-ghost">
+            Download all (ZIP)
+          </a>
+          {access.manage && (
+            <>
+              <a href="#share" className="btn btn-ghost">
+                Share link
+              </a>
+              <a href="#add" className="btn btn-gold">
+                + Add member
+              </a>
+            </>
+          )}
+        </div>
       </div>
+
+      {!access.manage && amMember && family.shareToken && (
+        <p className="rounded-2xl border border-[#c9a54c]/40 bg-[#c9a54c]/10 px-5 py-3 text-sm text-navy">
+          This family has a share link turned on: people who have the link can view the family, including your record (not your
+          uploaded documents). You can leave the family at any time.
+        </p>
+      )}
 
       <nav aria-label="On this page" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
         {JUMP.map(([href, label]) => (
@@ -112,6 +135,19 @@ async function Family({ params }: { params: PageProps<"/family/[id]">["params"] 
               <h2 className="mt-1 font-serif text-2xl font-bold text-navy">Add a family member</h2>
             </div>
             <AddMemberPanel familyId={id} addable={addable} staff={staff} />
+          </section>
+
+          <section id="share" className="panel scroll-mt-24 space-y-4 p-5 sm:p-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold">Share</p>
+                <h2 className="mt-1 font-serif text-2xl font-bold text-navy">Family share link</h2>
+              </div>
+              <span className={`ml-auto rounded-full px-3 py-1 text-xs font-semibold ${family.shareToken ? "bg-ok/15 text-ok" : "bg-paper-2 text-ink-soft"}`}>
+                {family.shareToken ? "Sharing on" : "Off"}
+              </span>
+            </div>
+            <FamilyShareLinkPanel familyId={id} token={family.shareToken} />
           </section>
 
           <section className="panel space-y-4 p-5 sm:p-6">

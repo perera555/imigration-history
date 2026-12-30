@@ -78,7 +78,8 @@ async function Join({ params }: { params: PageProps<"/family/join/[token]">["par
             <div className="space-y-4">
               <p className="text-sm text-ink-soft">
                 Your own record (travel card, trips, visas and hotels) will show in this family. The family can see it but
-                can&apos;t change it, and you keep editing it from your own account. You can leave the family at any time.
+                can&apos;t change it, and you keep editing it from your own account. If the family turns on a share link, people
+                with that link can view it too (not your uploaded documents). You can leave the family at any time.
               </p>
               <JoinFamilyForm token={token} />
             </div>

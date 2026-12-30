@@ -35,7 +35,7 @@ function Initials({ name }: { name: string }) {
 }
 
 /** The family card: every member with photo, relationship and passport, in the navy-and-gold card style. */
-export function FamilyCard({ familyId, name, members }: { familyId: string; name: string; members: FamilyMember[] }) {
+export function FamilyCard({ familyId, name, members, link = true }: { familyId: string; name: string; members: FamilyMember[]; link?: boolean }) {
   return (
     <section className="id-card rounded-3xl p-5 sm:p-7" data-family-card>
       <div className="relative z-10">
@@ -52,12 +52,9 @@ export function FamilyCard({ familyId, name, members }: { familyId: string; name
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {members.map((m) => {
               const age = ageFrom(m.dateOfBirth);
-              return (
-                <li key={m.memberId}>
-                  <Link
-                    href={`/family/${familyId}/members/${m.profileId}`}
-                    className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-3 transition-colors hover:bg-white/10"
-                  >
+              const box = "flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-3";
+              const inner = (
+                <>
                     <span className="h-16 w-13 shrink-0 overflow-hidden rounded-xl border border-[#ecd9a4]/50 bg-white/10">
                       {m.photo ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -78,7 +75,17 @@ export function FamilyCard({ familyId, name, members }: { familyId: string; name
                         {m.passportExpiryDate ? `${m.nationality ? " · " : ""}Expires ${formatShortDate(m.passportExpiryDate)}` : ""}
                       </span>
                     </span>
-                  </Link>
+                </>
+              );
+              return (
+                <li key={m.memberId}>
+                  {link ? (
+                    <Link href={`/family/${familyId}/members/${m.profileId}`} className={`${box} transition-colors hover:bg-white/10`}>
+                      {inner}
+                    </Link>
+                  ) : (
+                    <div className={box}>{inner}</div>
+                  )}
                 </li>
               );
             })}
