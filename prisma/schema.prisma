@@ -17,6 +17,7 @@ model admins {
   profile_id      String?           @db.Uuid
   profiles        profiles?         @relation(fields: [profile_id], references: [id], onUpdate: NoAction)
   password_resets password_resets[]
+  families_created families[]
   /// Tenant. Existing code that doesn't know organisations inserts into the default (original family) organisation.
   organization_id String            @default("00000000-0000-4000-8000-000000000001") @db.Uuid
   /// Inside the organisation: owner | admin | employee (role = 'admin') or customer (role = 'user').
@@ -149,6 +150,7 @@ model profiles {
   stays                stays[]
   trips                trips[]
   visas                visas[]
+  family_members       family_members[]
   /// Tenant: every child record (trips, visas, documents…) belongs to the organisation through its profile.
   organization_id      String               @default("00000000-0000-4000-8000-000000000001") @db.Uuid
   branch_id            String?              @db.Uuid
@@ -306,6 +308,7 @@ model Organization {
   payments      Payment[]
   auditLogs     AuditLog[]
   apiKeys       ApiKey[]
+  families      families[]
 
   @@map("organizations")
 }
@@ -558,4 +561,39 @@ model RateLimit {
   count       Int      @default(0)
 
   @@map("rate_limits")
+}
+
+/// Family: a separate layer that groups single records (father, mother, children…).
+/// Removing a family or a member never changes the single records themselves.
+model families {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id String           @db.Uuid
+  name            String
+  /// The account that made the family (customers manage the families they made).
+  created_by      String?          @db.Uuid
+  /// Secret invite link: someone with their own account opens it to add their own record. NULL = no link.
+  join_token      String?          @unique
+  created_at      DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime         @default(now()) @db.Timestamptz(6)
+  organization    Organization     @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  creator         admins?          @relation(fields: [created_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  members         family_members[]
+
+  @@index([organization_id])
+  @@index([created_by])
+}
+
+/// One person (single record) in a family, with their relationship (Father, Mother, Son…).
+model family_members {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  family_id    String   @db.Uuid
+  profile_id   String   @db.Uuid
+  relationship String   @default("Other")
+  position     Int      @default(0)
+  added_at     DateTime @default(now()) @db.Timestamptz(6)
+  family       families @relation(fields: [family_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  profile      profiles @relation(fields: [profile_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([family_id, profile_id])
+  @@index([profile_id])
 }

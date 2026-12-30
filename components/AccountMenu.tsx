@@ -92,6 +92,7 @@ export function AccountMenu({ name, email, role, photo, profileId, canManageOrg 
                 <Link href="/admin" className={item}>🛠️ Admin panel</Link>
                 <Link href="/admin/import" className={item}>➕ New travel record</Link>
                 <Link href="/admin/admins" className={item}>👥 Admins &amp; users</Link>
+                <Link href="/admin/families" className={item}>👪 Families</Link>
                 {canManageOrg && <Link href="/admin/licence" className={item}>🔐 Licence &amp; devices</Link>}
                 {canManageOrg && <Link href="/admin/billing" className={item}>💳 Billing &amp; invoices</Link>}
                 {canManageOrg && <Link href="/admin/audit" className={item}>📜 Audit log</Link>}
@@ -102,6 +103,7 @@ export function AccountMenu({ name, email, role, photo, profileId, canManageOrg 
             ) : (
               <>
                 <Link href="/account" className={item}>👤 My account &amp; profile</Link>
+                <Link href="/family" className={item}>👪 My family</Link>
                 <Link href="/account#app-update" className={item}>📲 App update</Link>
               </>
             )}

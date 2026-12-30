@@ -40,6 +40,9 @@ export default function AdminPage({ searchParams }: PageProps<"/admin">) {
           <Link href="/admin/admins" className="btn btn-ghost">
             Admins & users
           </Link>
+          <Link href="/admin/families" className="btn btn-ghost">
+            Families
+          </Link>
           <Suspense fallback={null}>
             <OwnerLinks />
           </Suspense>

@@ -140,7 +140,12 @@ export async function requireProfileAccess(profileId: string, need: ProfileNeed 
  */
 export async function canAccessProfile(session: Account, profileId: string | null | undefined, need: ProfileNeed = "read"): Promise<boolean> {
   if (!profileId) return false;
-  if (session.role !== "admin") return session.profileId === profileId;
+  if (session.role !== "admin") {
+    if (session.profileId === profileId) return true;
+    // Family part (separate): records in the customer's families. Customers without a family are unaffected.
+    const { customerFamilyAccess } = await import("./family/data");
+    return customerFamilyAccess(session, profileId, need);
+  }
   // Employees: only what their permissions allow (owners and admins have every permission).
   if (!hasPermission(session, NEED_PERMISSION[need]) || (need === "write" && !hasPermission(session, "customers.read"))) return false;
   const sql = await getDb();

@@ -5,7 +5,7 @@ import { gzipSync, gunzipSync } from "node:zlib";
 type Sql = postgres.Sql | postgres.TransactionSql;
 
 /** Tables in a backup, in restore order (parents before children). */
-export const BACKUP_TABLES = ["profiles", "trips", "stays", "visas", "visa_documents", "visa_pages", "boarding_passes", "passport_pages", "passport_documents", "admins"] as const;
+export const BACKUP_TABLES = ["profiles", "trips", "stays", "visas", "visa_documents", "visa_pages", "boarding_passes", "passport_pages", "passport_documents", "admins", "families", "family_members"] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 
 /** Primary key used to find rows that already exist when restoring. */
@@ -20,6 +20,8 @@ export const PRIMARY_KEY: Record<BackupTable, string> = {
   passport_pages: "id",
   passport_documents: "id",
   admins: "id",
+  families: "id",
+  family_members: "id",
 };
 
 /** Links that a delete sets to null (e.g. a boarding pass loses its trip); restoring puts them back. */
@@ -112,6 +114,8 @@ function scopeQueries(sql: Sql, s: Scope): [BackupTable, Promise<Record<string, 
       ["boarding_passes", sql`select * from boarding_passes where profile_id in (${ids})`],
       ["passport_pages", sql`select * from passport_pages where profile_id in (${ids})`],
       ["passport_documents", sql`select * from passport_documents where profile_id in (${ids})`],
+      ["families", sql`select * from families where organization_id = ${s.organizationId}`],
+      ["family_members", sql`select * from family_members where family_id in (select id from families where organization_id = ${s.organizationId})`],
     ];
   }
   if ("profileId" in s) {
@@ -127,6 +131,9 @@ function scopeQueries(sql: Sql, s: Scope): [BackupTable, Promise<Record<string, 
       ["passport_pages", sql`select * from passport_pages where profile_id = ${id}`],
       ["passport_documents", sql`select * from passport_documents where profile_id = ${id}`],
       ["admins", sql`select * from admins where profile_id = ${id}`], // to re-link the account
+      // Family links (restoring a deleted record puts it back in its families)
+      ["families", sql`select * from families where id in (select family_id from family_members where profile_id = ${id})`],
+      ["family_members", sql`select * from family_members where profile_id = ${id}`],
     ];
   }
   if ("profileRecord" in s)
