@@ -42,7 +42,7 @@ export function LoginForm() {
           <PasswordInput name="password" required autoComplete="current-password" />
         </label>
         <label className="flex cursor-pointer items-center gap-2 text-sm text-white/80">
-          <input type="checkbox" name="remember" defaultChecked className="size-4 accent-[#c9a54c]" />
+          <input type="checkbox" name="remember" defaultChecked className="size-4 accent-[#2563eb]" />
           Keep me signed in for 30 days
         </label>
         {state?.error && (

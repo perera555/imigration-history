@@ -2,37 +2,41 @@
 
 :root {
   color-scheme: light;
-  --heading: #0b1f3a;
-  --paper: #f5f2eb;
-  --paper-2: #ece6d8;
-  --ink: #0f1b2d;
-  --ink-soft: #4a5568;
-  --navy: #0b1f3a;
-  --navy-2: #13315c;
-  --gold: #c9a54c;
-  --gold-soft: #e8d49a;
-  --line: #ddd5c3;
-  --card: #fffdf8;
-  --danger: #b4232f;
-  --ok: #1d7a4e;
+  /* Modern, clean palette. Token names kept from the first design so every page follows:
+     navy = dark slate (headings, header, table heads), gold = the blue accent, paper = page background. */
+  --heading: #0f172a;
+  --paper: #f5f7fb;
+  --paper-2: #eaf0f7;
+  --ink: #0f172a;
+  --ink-soft: #526075;
+  --navy: #0f172a;
+  --navy-2: #1e293b;
+  --gold: #2563eb;
+  --gold-soft: #bfdbfe;
+  --line: #e2e8f0;
+  --card: #ffffff;
+  --danger: #dc2626;
+  --ok: #15803d;
+  --accent-ink: #ffffff;
 }
 
 /* Dark mode: set by the theme switch (data-theme on <html>; "system" follows the device). */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --heading: #e3ebf7;
-  --paper: #0c1320;
-  --paper-2: #152034;
-  --ink: #e6e9ef;
-  --ink-soft: #a3adbd;
-  --navy: #10284a;
-  --navy-2: #1d4a85;
-  --gold: #d4b25c;
-  --gold-soft: #5c4d24;
-  --line: #2a3650;
-  --card: #121c2c;
-  --danger: #f07a83;
-  --ok: #57c995;
+  --heading: #f1f5f9;
+  --paper: #0b1220;
+  --paper-2: #16213a;
+  --ink: #e5e9f0;
+  --ink-soft: #9aa6b8;
+  --navy: #111a2e;
+  --navy-2: #1c2942;
+  --gold: #60a5fa;
+  --gold-soft: #1e3a8a;
+  --line: #243047;
+  --card: #121b2d;
+  --danger: #f87171;
+  --ok: #4ade80;
+  --accent-ink: #0b1220;
 }
 /* Headings use "navy" text; in dark mode they need a light colour. Unlayered, so it beats utilities. */
 :root[data-theme="dark"] .text-navy {
@@ -68,25 +72,46 @@
 
 body {
   background-color: var(--paper);
-  background-image:
-    radial-gradient(circle at 10% -10%, rgba(201, 165, 76, 0.16), transparent 40%),
-    radial-gradient(circle at 100% 0%, rgba(19, 49, 92, 0.1), transparent 45%);
-  background-attachment: fixed;
   color: var(--ink);
+  font-size: 16px;
+  line-height: 1.55;
+}
+/* Headings: the heading font (font-serif keeps its name), tight and confident. */
+h1,
+h2,
+h3 {
+  letter-spacing: -0.01em;
+}
+/* Clear keyboard focus everywhere. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+/* Eyebrow labels (small uppercase lines above headings): calmer, readable. */
+.tracking-\[0\.25em\],
+.tracking-\[0\.2em\] {
+  letter-spacing: 0.08em;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 
 /* ---------- Travel identity card ---------- */
 .id-card {
   position: relative;
   overflow: hidden;
-  color: #f6f1e3;
+  color: #f8fafc;
   background:
-    radial-gradient(120% 90% at 100% 0%, rgba(201, 165, 76, 0.28), transparent 55%),
-    radial-gradient(90% 80% at 0% 100%, rgba(52, 105, 170, 0.35), transparent 60%),
-    linear-gradient(135deg, #0a1a33 0%, #102a50 55%, #0b1f3a 100%);
+    radial-gradient(110% 90% at 100% 0%, rgba(96, 165, 250, 0.45), transparent 55%),
+    linear-gradient(135deg, #1d4ed8 0%, #1e40af 55%, #172554 100%);
   box-shadow:
-    0 30px 60px -25px rgba(11, 31, 58, 0.65),
-    inset 0 0 0 1px rgba(232, 212, 154, 0.35);
+    0 24px 48px -24px rgba(29, 78, 216, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 .id-card::before {
   /* guilloche-style security pattern */
@@ -94,10 +119,10 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.16;
+  opacity: 0.08;
   background:
-    repeating-radial-gradient(circle at 78% 30%, transparent 0 9px, rgba(232, 212, 154, 0.7) 9px 10px),
-    repeating-radial-gradient(circle at 15% 95%, transparent 0 13px, rgba(160, 196, 240, 0.6) 13px 14px);
+    repeating-radial-gradient(circle at 78% 30%, transparent 0 9px, rgba(255, 255, 255, 0.8) 9px 10px),
+    repeating-radial-gradient(circle at 15% 95%, transparent 0 13px, rgba(191, 219, 254, 0.7) 13px 14px);
   mask-image: linear-gradient(180deg, #000, rgba(0, 0, 0, 0.35));
 }
 .id-card::after {
@@ -114,21 +139,19 @@ body {
   transform: translateX(30%);
 }
 .gold-text {
-  background: linear-gradient(90deg, #f3e2a9, #c9a54c 50%, #f3e2a9);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--gold);
+}
+.id-card .gold-text {
+  color: #ffffff;
 }
 
 /* ---------- Visa card (sticker style) ---------- */
 .visa-card {
   position: relative;
   overflow: hidden;
-  background:
-    radial-gradient(120% 80% at 100% 0%, rgba(201, 165, 76, 0.18), transparent 55%),
-    linear-gradient(160deg, #fffdf6 0%, #f6efdd 100%);
-  border: 1px solid #e3d6b4;
-  box-shadow: 0 18px 40px -28px rgba(15, 27, 45, 0.55);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 28px -22px rgba(15, 23, 42, 0.35);
 }
 .visa-card::before {
   /* fine security lines */
@@ -136,10 +159,10 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.35;
+  opacity: 0.25;
   background:
-    repeating-radial-gradient(circle at 85% 110%, transparent 0 7px, rgba(29, 122, 78, 0.18) 7px 8px),
-    repeating-linear-gradient(115deg, transparent 0 14px, rgba(201, 165, 76, 0.12) 14px 15px);
+    repeating-radial-gradient(circle at 85% 110%, transparent 0 7px, rgba(37, 99, 235, 0.14) 7px 8px),
+    repeating-linear-gradient(115deg, transparent 0 14px, rgba(37, 99, 235, 0.06) 14px 15px);
   mask-image: linear-gradient(90deg, transparent, #000 30%);
 }
 .visa-card > * {
@@ -157,8 +180,8 @@ body {
   aspect-ratio: 203 / 83;
   border-radius: 18px;
   overflow: hidden;
-  color: #f6f1e3;
-  background: linear-gradient(135deg, #0a1a33 0%, #13315c 60%, #0b1f3a 100%);
+  color: #f8fafc;
+  background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 60%, #172554 100%);
   transform: rotateX(8deg) rotateY(-6deg);
   transform-style: preserve-3d;
   box-shadow:
@@ -181,9 +204,9 @@ body {
 }
 .bp-stub {
   position: relative;
-  background: linear-gradient(160deg, #fffdf6, #efe6cf);
-  color: #0f1b2d;
-  border-left: 2px dashed rgba(201, 165, 76, 0.7);
+  background: #ffffff;
+  color: #0f172a;
+  border-left: 2px dashed rgba(37, 99, 235, 0.5);
 }
 .bp-stub::before,
 .bp-stub::after {
@@ -209,36 +232,39 @@ body {
 /* ---------- Forms ---------- */
 .field-label {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-  margin-bottom: 0.35rem;
+  color: var(--ink);
+  margin-bottom: 0.4rem;
 }
 .field {
   width: 100%;
+  min-height: 2.875rem;
   border-radius: 0.75rem;
-  border: 1px solid var(--line);
-  background: #fff;
-  padding: 0.65rem 0.85rem;
-  font-size: 0.95rem;
+  border: 1px solid #cbd5e1;
+  background: var(--card);
+  padding: 0.7rem 0.9rem;
+  font-size: 1rem;
   color: var(--ink);
   transition: border-color 0.15s, box-shadow 0.15s;
+}
+:root[data-theme="dark"] .field {
+  border-color: var(--line);
 }
 .field:focus {
   outline: none;
   border-color: var(--gold);
-  box-shadow: 0 0 0 3px rgba(201, 165, 76, 0.25);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.18);
 }
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 999px;
+  min-height: 2.75rem;
+  border-radius: 0.75rem;
   padding: 0.6rem 1.15rem;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-weight: 600;
   transition: transform 0.15s, background 0.15s, box-shadow 0.15s, opacity 0.15s;
   white-space: nowrap;
@@ -253,23 +279,26 @@ body {
 .btn-primary {
   background: var(--navy);
   color: #fff;
-  box-shadow: 0 8px 20px -10px rgba(11, 31, 58, 0.8);
 }
 .btn-primary:hover {
   background: var(--navy-2);
 }
+/* The main action button (name kept): solid blue. */
 .btn-gold {
-  background: linear-gradient(180deg, #e2c574, #c9a54c);
-  color: #1c1405;
-  box-shadow: 0 8px 20px -10px rgba(140, 105, 20, 0.9);
+  background: var(--gold);
+  color: var(--accent-ink);
+  box-shadow: 0 6px 16px -8px rgba(37, 99, 235, 0.7);
 }
 .btn-gold:hover {
-  filter: brightness(1.05);
+  filter: brightness(1.08);
 }
 .btn-ghost {
-  background: transparent;
+  background: var(--card);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid #cbd5e1;
+}
+:root[data-theme="dark"] .btn-ghost {
+  border-color: var(--line);
 }
 .btn-ghost:hover {
   background: var(--paper-2);
@@ -277,14 +306,28 @@ body {
 .btn-danger {
   background: transparent;
   color: var(--danger);
-  border: 1px solid rgba(180, 35, 47, 0.3);
+  border: 1px solid rgba(220, 38, 38, 0.35);
 }
 .btn-danger:hover {
-  background: rgba(180, 35, 47, 0.08);
+  background: rgba(220, 38, 38, 0.08);
 }
 .panel {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 1.25rem;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 20px 40px -30px rgba(15, 27, 45, 0.35);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -18px rgba(15, 23, 42, 0.25);
+}
+
+/* Inside the blue identity cards, the accent colour would be blue on blue: use light tones. */
+.id-card .text-gold,
+.id-card .text-gold-soft {
+  color: #bfdbfe;
+}
+.id-card .btn-gold {
+  background: #ffffff;
+  color: #1d4ed8;
+  box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.5);
+}
+.id-card .field-label {
+  color: #dbeafe;
 }

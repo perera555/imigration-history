@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Playfair_Display } from "next/font/google";
+import { Geist, Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 import { Suspense } from "react";
@@ -12,7 +12,7 @@ import { AppVersion, UpdateChecker } from "@/components/UpdateChecker";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const serif = Playfair_Display({ variable: "--font-serif", subsets: ["latin"], weight: ["600", "700"] });
+const serif = Plus_Jakarta_Sans({ variable: "--font-serif", subsets: ["latin"], weight: ["600", "700", "800"] });
 
 export const metadata: Metadata = {
   title: { default: "Immigration History", template: "%s · Immigration History" },
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b1f3a",
+  themeColor: "#0f172a",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -45,12 +45,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="sticky top-0 z-30 border-b border-white/10 bg-navy/95 text-white backdrop-blur supports-[backdrop-filter]:bg-navy/85">
           <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
             <Link href="/" className="flex items-center gap-2.5">
-              <span className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-gold-soft to-gold text-navy shadow-inner">
+              <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#60a5fa] to-[#2563eb] text-white shadow-inner">
                 <GlobeIcon />
               </span>
               <span className="leading-tight">
                 <span className="block font-serif text-lg font-semibold">Immigration History</span>
-                <span className="hidden text-[11px] uppercase tracking-[0.2em] text-gold-soft/80 sm:block">
+                <span className="hidden text-[11px] uppercase tracking-[0.2em] text-white/60 sm:block">
                   Travel record
                 </span>
               </span>
