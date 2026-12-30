@@ -39,7 +39,10 @@ const nextConfig: NextConfig = {
     ];
   },
   async redirects() {
-    return [{ source: "/guide", destination: "/admin/guide", permanent: false }];
+    return [
+      { source: "/guide", destination: "/admin/guide", permanent: false },
+      { source: "/download", destination: "/install#download", permanent: false },
+    ];
   },
   turbopack: {
     rules: {

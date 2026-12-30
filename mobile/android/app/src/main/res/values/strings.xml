@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Immigration History</string>
+    <string name="title_activity_main">Immigration History</string>
+    <string name="package_name">app.immigrationhistory.mobile</string>
+    <string name="custom_url_scheme">app.immigrationhistory.mobile</string>
+</resources>

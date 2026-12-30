@@ -13,7 +13,7 @@ const config = [
       "react-hooks/refs": "warn",
     },
   },
-  { ignores: [".next/**", "lib/generated/**", "node_modules/**", ".localdb/**", "public/**", "next-env.d.ts"] },
+  { ignores: [".next/**", "lib/generated/**", "node_modules/**", ".localdb/**", "public/**", "next-env.d.ts", "desktop/**", "mobile/**"] },
 ];
 
 export default config;

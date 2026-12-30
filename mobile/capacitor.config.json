@@ -1,0 +1,13 @@
+{
+  "appId": "app.immigrationhistory.mobile",
+  "appName": "Immigration History",
+  "webDir": "www",
+  "server": {
+    "url": "https://imigration-history.vercel.app",
+    "cleartext": false,
+    "allowNavigation": ["imigration-history.vercel.app", "buy.paddle.com", "sandbox-buy.paddle.com"]
+  },
+  "android": {
+    "backgroundColor": "#ffffff"
+  }
+}

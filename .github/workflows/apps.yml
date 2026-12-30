@@ -1,0 +1,112 @@
+# Builds the installable apps and attaches them to a GitHub release:
+#   Windows setup.exe, Mac .dmg, Linux AppImage / .deb (desktop/), Android .apk (mobile/).
+# Every app opens the live site, so all data goes to the one central database.
+#
+# Run it: push a tag such as v1.0.0 (git tag v1.0.0 && git push origin v1.0.0), or press
+# "Run workflow" on the Actions tab (builds the files without making a release).
+name: Build apps
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+          - os: macos-latest
+            target: --mac
+          - os: ubuntu-latest
+            target: --linux
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    env:
+      # No paid code-signing certificate yet: build unsigned (Windows / Mac warn on first open).
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Version from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
+      - run: npm ci
+      - run: npx electron-builder ${{ matrix.target }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
+            desktop/dist/*.AppImage
+            desktop/dist/*.deb
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Build the APK
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Name the APK
+        shell: bash
+        run: |
+          mkdir -p out && cp android/app/build/outputs/apk/debug/app-debug.apk out/Immigration-History-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: mobile/out/*.apk
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Immigration History ${{ github.ref_name }}
+          body: |
+            Install Immigration History on your computer or phone. Every app opens the same live service, so your records are the same everywhere.
+
+            - **Windows:** download the `.exe` and run it. If Windows says "Windows protected your PC", click **More info → Run anyway**.
+            - **Mac:** download the `.dmg`, open it and drag the app to Applications. The first time, right-click the app → **Open**.
+            - **Linux:** download the `.AppImage` (make it executable, then run it) or the `.deb` (Debian / Ubuntu).
+            - **Android:** download the `.apk` on your phone and open it. Allow "install unknown apps" for your browser when asked.
+            - **iPhone / iPad:** open the website in Safari → Share → **Add to Home Screen**.
+          files: files/*

@@ -1,0 +1,17 @@
+{
+  "name": "immigration-history-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Immigration History for Android: the live app as an installable app. All data is saved in the one central database.",
+  "scripts": {
+    "sync": "cap sync android",
+    "apk": "cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}
