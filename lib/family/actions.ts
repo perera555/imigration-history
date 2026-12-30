@@ -85,7 +85,7 @@ export async function addExistingMember(familyId: string, _: FamilyFormState, fo
   const { session } = r;
   const profileId = String(form.get("profileId") ?? "");
   const relationship = text(form, "relationship", 40) ?? "";
-  if (!isUuid(profileId)) return { error: "Choose a record." };
+  if (!isUuid(profileId)) return { error: "Search for the person and choose them from the list." };
   if (!isRelationship(relationship)) return { error: "Choose the relationship." };
   const sql = await getDb();
   const [p] = await sql<{ organizationId: string; hasAccount: boolean }[]>`

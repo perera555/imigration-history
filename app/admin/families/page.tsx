@@ -9,7 +9,7 @@ import { FamilyList } from "@/components/family/FamilyList";
 export const metadata: Metadata = { title: "Families" };
 
 /** Admin panel: the organisation's families. Staff need customers.read to see them and customers.write to change them. */
-export default function AdminFamiliesPage() {
+export default function AdminFamiliesPage({ searchParams }: PageProps<"/admin/families">) {
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end gap-4">
@@ -26,18 +26,20 @@ export default function AdminFamiliesPage() {
         </div>
       </div>
       <Suspense fallback={<div className="panel h-48 animate-pulse" />}>
-        <Families />
+        <Families searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Families() {
+async function Families({ searchParams }: { searchParams: PageProps<"/admin/families">["searchParams"] }) {
   await connection();
   const session = await requireAdmin();
   if (!hasPermission(session, "customers.read")) {
     return <p className="panel p-6 text-ink-soft">You don&apos;t have permission to see customers&apos; families. Ask an owner or admin.</p>;
   }
-  const families = await listFamilies(session);
-  return <FamilyList families={families} customer={false} canCreate={hasPermission(session, "customers.write")} />;
+  const raw = (await searchParams).q;
+  const query = (Array.isArray(raw) ? raw[0] : raw ?? "").trim().slice(0, 80);
+  const families = await listFamilies(session, query);
+  return <FamilyList query={query} action="/admin/families" families={families} customer={false} canCreate={hasPermission(session, "customers.write")} />;
 }

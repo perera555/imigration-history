@@ -3,10 +3,50 @@ import type { FamilySummary } from "@/lib/family/data";
 import { CreateFamilyForm } from "./FamilyForms";
 
 /** The families an account can open, plus "Create family". Shared by /family and the admin panel. */
-export function FamilyList({ families, canCreate, customer }: { families: FamilySummary[]; canCreate: boolean; customer: boolean }) {
+export function FamilyList({
+  families,
+  canCreate,
+  customer,
+  query = "",
+  action,
+}: {
+  families: FamilySummary[];
+  canCreate: boolean;
+  customer: boolean;
+  /** Current search text, and the page the search form submits to. */
+  query?: string;
+  action: string;
+}) {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
       <div className="space-y-4">
+        <form action={action} role="search" className="flex flex-wrap gap-2">
+          <label className="relative min-w-0 flex-1">
+            <span className="sr-only">Search families</span>
+            <span aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-soft">
+              🔍
+            </span>
+            <input
+              type="search"
+              name="q"
+              defaultValue={query}
+              maxLength={80}
+              placeholder="Search by family name, person's name or passport number"
+              className="field pl-10"
+            />
+          </label>
+          <button className="btn btn-gold">Search</button>
+          {query && (
+            <a href={action} className="btn btn-ghost">
+              Clear
+            </a>
+          )}
+        </form>
+        {query && (
+          <p className="text-sm text-ink-soft">
+            {families.length} {families.length === 1 ? "family" : "families"} found for “{query}”
+          </p>
+        )}
         {families.length ? (
           <ul className="grid gap-4 sm:grid-cols-2">
             {families.map((f) => (
@@ -33,6 +73,11 @@ export function FamilyList({ families, canCreate, customer }: { families: Family
               </li>
             ))}
           </ul>
+        ) : query ? (
+          <div className="panel p-8 text-center">
+            <p className="font-serif text-xl font-semibold text-navy">No family found</p>
+            <p className="mt-2 text-ink-soft">Check the spelling, or try part of the name or passport number.</p>
+          </div>
         ) : (
           <div className="panel p-8 text-center">
             <p className="font-serif text-xl font-semibold text-navy">No families yet</p>

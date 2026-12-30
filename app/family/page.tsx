@@ -7,7 +7,7 @@ import { FamilyList } from "@/components/family/FamilyList";
 
 export const metadata: Metadata = { title: "Family" };
 
-export default function FamiliesPage() {
+export default function FamiliesPage({ searchParams }: PageProps<"/family">) {
   return (
     <div className="space-y-8">
       <section>
@@ -19,16 +19,18 @@ export default function FamiliesPage() {
         </p>
       </section>
       <Suspense fallback={<div className="panel h-48 animate-pulse" />}>
-        <Families />
+        <Families searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Families() {
+async function Families({ searchParams }: { searchParams: PageProps<"/family">["searchParams"] }) {
   await connection();
   const session = await requireAuth();
-  const families = await listFamilies(session);
+  const raw = (await searchParams).q;
+  const query = (Array.isArray(raw) ? raw[0] : raw ?? "").trim().slice(0, 80);
+  const families = await listFamilies(session, query);
   const customer = session.role !== "admin";
-  return <FamilyList families={families} customer={customer} canCreate={customer || hasPermission(session, "customers.write")} />;
+  return <FamilyList query={query} action="/family" families={families} customer={customer} canCreate={customer || hasPermission(session, "customers.write")} />;
 }

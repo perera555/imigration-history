@@ -90,6 +90,72 @@ export function RenameFamilyForm({ familyId, name }: { familyId: string; name: s
 
 type Addable = { id: string; fullName: string; passportNumber: string | null };
 
+const norm = (v: string) => v.toLowerCase().replace(/\s+/g, " ").trim();
+
+/** Find a person by name or passport number, then pick them (submits "profileId"). */
+function PersonPicker({ people }: { people: Addable[] }) {
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<Addable | null>(people.length === 1 ? people[0] : null);
+  const q = norm(query);
+  const matches = q
+    ? people.filter((p) => norm(p.fullName).includes(q) || norm(p.passportNumber ?? "").replace(/ /g, "").includes(q.replace(/ /g, "")))
+    : people;
+  const shown = matches.slice(0, 8);
+  return (
+    <div className="block">
+      <span className="field-label" id="person-label">
+        Person
+      </span>
+      <input type="hidden" name="profileId" value={picked?.id ?? ""} />
+      {picked ? (
+        <div className="flex min-h-[2.875rem] items-center gap-2 rounded-xl border border-[#c9a54c] bg-paper px-3 py-2">
+          <span className="min-w-0 flex-1 truncate font-medium text-navy">
+            {picked.fullName}
+            {picked.passportNumber && <span className="font-mono text-sm text-ink-soft"> · {picked.passportNumber}</span>}
+          </span>
+          <button type="button" onClick={() => setPicked(null)} className="text-sm font-semibold text-ink-soft hover:text-navy">
+            Change
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-labelledby="person-label"
+            placeholder="🔍 Type a name or passport number"
+            className="field"
+            autoComplete="off"
+          />
+          <ul className="max-h-64 overflow-y-auto rounded-xl border border-line bg-card" role="listbox" aria-labelledby="person-label">
+            {shown.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  onClick={() => setPicked(p)}
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-paper"
+                >
+                  <span className="min-w-0 flex-1 truncate font-medium text-navy">{p.fullName}</span>
+                  <span className="shrink-0 font-mono text-sm text-ink-soft">{p.passportNumber ?? "No passport no."}</span>
+                </button>
+              </li>
+            ))}
+            {!shown.length && <li className="px-3 py-2.5 text-sm text-ink-soft">No one found. Check the spelling or try part of the passport number.</li>}
+          </ul>
+          {matches.length > shown.length && (
+            <p className="text-xs text-ink-soft">
+              Showing {shown.length} of {matches.length}. Type more of the name or passport number to narrow it down.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Add a member: an existing record, or a new person (a new single record is made for them). */
 export function AddMemberPanel({ familyId, addable, staff }: { familyId: string; addable: Addable[]; staff: boolean }) {
   const [tab, setTab] = useState<"new" | "existing">(addable.length ? "existing" : "new");
@@ -112,26 +178,13 @@ export function AddMemberPanel({ familyId, addable, staff }: { familyId: string;
 
       {tab === "existing" ? (
         addable.length ? (
-          <form action={existingAction} className="grid gap-4 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
-            <label className="block">
-              <span className="field-label">Record</span>
-              <select name="profileId" required defaultValue="" className="field">
-                <option value="" disabled>
-                  Choose a person…
-                </option>
-                {addable.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.fullName}
-                    {p.passportNumber ? ` · ${p.passportNumber}` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <form action={existingAction} className="grid gap-4 sm:grid-cols-[2fr_1fr_auto] sm:items-start">
+            <PersonPicker people={addable} />
             <label className="block">
               <span className="field-label">Relationship</span>
               <RelationshipSelect />
             </label>
-            <SubmitButton className="btn btn-gold" pendingText="Adding…">
+            <SubmitButton className="btn btn-gold sm:mt-[1.65rem]" pendingText="Adding…">
               Add to family
             </SubmitButton>
             <div className="sm:col-span-3">

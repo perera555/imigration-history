@@ -80,19 +80,28 @@ export async function familyForShare(token: string | null | undefined): Promise<
 }
 
 /** Families the account can open: staff see their organisation's, customers the ones they made or are in. */
-export async function listFamilies(session: Account): Promise<FamilySummary[]> {
+/** Families the account can open; `query` finds a family by its name, or a member's name or passport number. */
+export async function listFamilies(session: Account, query = ""): Promise<FamilySummary[]> {
   const sql = await getDb();
   const staff = session.role === "admin";
   if (staff && !hasPermission(session, "customers.read")) return [];
+  const q = query.trim().slice(0, 80);
+  // Typed text is matched literally (% and _ are not wildcards).
+  const like = q ? `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
   const rows = await sql<(FamilyRow & { memberCount: number; photos: string[] | null })[]>`
     select f.id, f.organization_id, f.name, f.created_by, f.join_token, f.share_token, f.created_at,
            (select count(*)::int from family_members m where m.family_id = f.id) as member_count,
            (select array_agg(p.photo order by m.position, m.added_at) from family_members m join profiles p on p.id = m.profile_id
              where m.family_id = f.id and p.photo is not null) as photos
     from families f
-    where (${staff} and f.organization_id = ${session.organizationId})
+    where ((${staff} and f.organization_id = ${session.organizationId})
        or (not ${staff} and (f.created_by = ${session.adminId}
-           or exists (select 1 from family_members m where m.family_id = f.id and m.profile_id = ${session.profileId})))
+           or exists (select 1 from family_members m where m.family_id = f.id and m.profile_id = ${session.profileId}))))
+      and (${like}::text is null or f.name ilike ${like}
+           or exists (select 1 from family_members m join profiles p on p.id = m.profile_id
+                      where m.family_id = f.id
+                        and (p.full_name ilike ${like} or p.passport_number ilike ${like}
+                             or exists (select 1 from unnest(p.previous_passports) pp where pp ilike ${like}))))
     order by f.name`;
   return rows.map((r) => ({ ...r, photos: (r.photos ?? []).slice(0, 5), owner: r.createdBy === session.adminId }));
 }
