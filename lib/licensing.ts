@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "./prisma";
+import { Prisma } from "./generated/prisma/client";
 import { audit, type AuditActor } from "./audit";
 import {
   decideEntitlement,
@@ -215,7 +216,16 @@ export async function checkDevice(
     revokedAt: null,
   };
   if (existing) await db.licenceActivation.update({ where: { id: existing.id }, data });
-  else await db.licenceActivation.create({ data: { ...data, licenceId: entitlement.licenceId, deviceHash: hash } });
+  else {
+    try {
+      await db.licenceActivation.create({ data: { ...data, licenceId: entitlement.licenceId, deviceHash: hash } });
+    } catch (error) {
+      // Two checks from the same device at the same moment (e.g. two tabs opening): the other one
+      // has just registered it, so this device is allowed and nothing more needs saving.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { allowed: true, entitlement };
+      throw error;
+    }
+  }
   await event(entitlement.licenceId, "device_added", actor, { device: data.deviceName, platform: data.platform });
   return { allowed: true, entitlement };
 }
