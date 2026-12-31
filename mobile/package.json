@@ -1,6 +1,6 @@
 {
   "name": "immigration-history-mobile",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Immigration History for Android: the live app as an installable app. All data is saved in the one central database.",
   "scripts": {
