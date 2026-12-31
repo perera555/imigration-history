@@ -50,6 +50,23 @@ const fromStay = (s?: Stay, tripId = ""): Fields => ({
   notes: s?.notes ?? "",
 });
 
+/** The most recent stay in a country (same city first), for filling a new stay automatically. */
+function lastStayIn(stays: Stay[], countryCode: string, city?: string | null): Stay | undefined {
+  const inCountry = stays
+    .filter((s) => s.countryCode === countryCode && s.name.trim())
+    .sort((a, b) => (b.checkIn ?? "").localeCompare(a.checkIn ?? ""));
+  const c = (city ?? "").trim().toLowerCase();
+  return (c && inCountry.find((s) => (s.city ?? "").trim().toLowerCase() === c)) || inCountry[0];
+}
+/** A saved place's details (name, type, address, city, link) on top of the form; dates stay as they are. */
+const copyPlace = (s: Stay, x: Fields): Partial<Fields> => ({
+  name: s.name,
+  kind: s.kind,
+  city: s.city ?? x.city,
+  address: s.address ?? x.address,
+  link: s.link ?? x.link,
+});
+
 /** Add / update one stay (hotel, Airbnb home, …). */
 function StayForm({
   profileId,
@@ -75,9 +92,16 @@ function StayForm({
     // New stay for a trip: start with the trip's country, city and dates.
     if (!stay && t) {
       const [dep, ret] = t.date.split("|");
-      return { ...base, name: t.stayedAt ?? "", address: t.stayedAddress ?? "", countryCode: t.countryCode, city: t.city ?? "", checkIn: dep, checkOut: ret || "" };
+      const filled = { ...base, name: t.stayedAt ?? "", address: t.stayedAddress ?? "", countryCode: t.countryCode, city: t.city ?? "", checkIn: dep, checkOut: ret || "" };
+      // No hotel on the visit yet: start with the last place stayed in the same city / country.
+      const last = filled.name ? undefined : lastStayIn(allStays, t.countryCode, t.city);
+      return last ? { ...filled, ...copyPlace(last, filled) } : filled;
     }
     return base;
+  });
+  const [autoFilled, setAutoFilled] = useState(() => {
+    const t = !stay ? trips.find((x) => x.id === startTrip) : undefined;
+    return t && !t.stayedAt ? (lastStayIn(allStays, t.countryCode, t.city)?.name ?? "") : "";
   });
   const [countryKey, setCountryKey] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -90,10 +114,16 @@ function StayForm({
 
   function pickTrip(id: string) {
     const t = trips.find((x) => x.id === id);
+    // New stay with no name yet: the visit's own hotel, else the last place stayed in that city / country.
+    const last = t && !stay && !f.name.trim() && !t.stayedAt ? lastStayIn(allStays, t.countryCode, t.city) : undefined;
+    if (last) setAutoFilled(last.name);
     setF((x) => {
       if (!t) return { ...x, tripId: id };
       const [dep, ret] = t.date.split("|");
-      return { ...x, tripId: id, countryCode: t.countryCode, city: x.city || t.city || "", checkIn: x.checkIn || dep, checkOut: x.checkOut || ret || "" };
+      const next = { ...x, tripId: id, countryCode: t.countryCode, city: x.city || t.city || "", checkIn: x.checkIn || dep, checkOut: x.checkOut || ret || "" };
+      if (stay || next.name.trim()) return next;
+      if (t.stayedAt) return { ...next, name: t.stayedAt, address: t.stayedAddress ?? next.address };
+      return last ? { ...next, ...copyPlace(last, next) } : next;
     });
     if (t) setCountryKey((k) => k + 1);
   }
@@ -167,7 +197,24 @@ function StayForm({
         </label>
         <label className="sm:col-span-2">
           <span className="field-label">Hotel / home name *</span>
-          <input name="name" value={f.name} onChange={set("name")} list={`stay-names-${stay?.id ?? "new"}`} className="field" placeholder="e.g. Hotel name or Airbnb listing title" required />
+          <input
+            name="name"
+            value={f.name}
+            onChange={(e) => {
+              const name = e.target.value;
+              // A place stayed before: fill its type, address, city and link too.
+              const known = before.find((s) => s.name.toLowerCase() === name.trim().toLowerCase());
+              setAutoFilled("");
+              setF((x) => (known ? { ...x, ...copyPlace(known, x), name } : { ...x, name }));
+            }}
+            list={`stay-names-${stay?.id ?? "new"}`}
+            className="field"
+            placeholder="e.g. Hotel name or Airbnb listing title"
+            required
+          />
+          {autoFilled && f.name === autoFilled && (
+            <span className="mt-1 block text-xs font-medium text-ok">✓ Filled from your last stay here. Change it if you stayed somewhere else.</span>
+          )}
           <datalist id={`stay-names-${stay?.id ?? "new"}`}>
             {before.map((s) => (
               <option key={s.id} value={s.name}>

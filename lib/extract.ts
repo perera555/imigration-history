@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 
 const ExtractedSchema = z.object({
   profile: z.object({
@@ -130,28 +131,44 @@ export async function extractVisa(bytes: Buffer, mediaType: string): Promise<z.i
 }
 
 export async function extractFromDocument(bytes: Buffer, mediaType: string): Promise<Extracted> {
+  return extractFromPages([{ bytes, mediaType }]);
+}
+
+type ImageType = "image/png" | "image/jpeg" | "image/webp" | "image/gif";
+
+/**
+ * Reads a whole document given as one or more pages (page images made small in the browser, or a
+ * small PDF). Fills every field it can find: personal details, passport, and every trip.
+ * Uses a backup model automatically if the first one declines. Needs ANTHROPIC_API_KEY.
+ */
+export async function extractFromPages(pages: { bytes: Buffer; mediaType: string }[]): Promise<Extracted> {
   const client = new Anthropic(); // reads ANTHROPIC_API_KEY
-  const data = bytes.toString("base64");
-  const source =
-    mediaType === "application/pdf"
+  const blocks = pages.map(({ bytes, mediaType }) => {
+    const data = bytes.toString("base64");
+    return mediaType === "application/pdf"
       ? ({ type: "document", source: { type: "base64", media_type: "application/pdf", data } } as const)
-      : ({
-          type: "image",
-          source: { type: "base64", media_type: mediaType as "image/png" | "image/jpeg" | "image/webp" | "image/gif", data },
-        } as const);
-
-  const response = await client.messages.parse({
-    model: "claude-opus-5-5",
-    max_tokens: 16000,
-    output_config: { effort: "medium", format: zodOutputFormat(ExtractedSchema) },
-    messages: [{ role: "user", content: [source, { type: "text", text: INSTRUCTIONS }] }],
+      : ({ type: "image", source: { type: "base64", media_type: mediaType as ImageType, data } } as const);
   });
+  const intro =
+    pages.length > 1 ? `The document has ${pages.length} pages, given in order above. Read all of them.\n\n` : "";
 
-  if (response.stop_reason === "refusal") {
-    throw new Error("The document could not be processed.");
+  let response;
+  try {
+    response = await client.beta.messages.parse({
+      model: "claude-opus-5-5",
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "medium", format: betaZodOutputFormat(ExtractedSchema) },
+      messages: [{ role: "user", content: [...blocks, { type: "text", text: intro + INSTRUCTIONS }] }],
+    });
+  } catch (error) {
+    if (error instanceof Anthropic.AuthenticationError) throw new Error("AI_KEY_INVALID");
+    if (error instanceof Anthropic.RateLimitError) throw new Error("AI_BUSY");
+    throw error;
   }
-  if (!response.parsed_output) {
-    throw new Error("Could not read structured data from the document. Try a clearer file.");
-  }
+
+  if (response.stop_reason === "refusal") throw new Error("The document could not be processed.");
+  if (!response.parsed_output) throw new Error("Could not read structured data from the document. Try a clearer file.");
   return response.parsed_output;
 }

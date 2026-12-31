@@ -40,6 +40,18 @@ type Visit = {
 };
 type HotelRow = { key: number; stayId?: string | null; name: string; address: string; checkIn: string; checkOut: string };
 const emptyHotel = (): HotelRow => ({ key: nextKey(), name: "", address: "", checkIn: "", checkOut: "" });
+
+type RecentHotel = { name: string; address: string | null; city: string | null };
+/** The last place stayed: in the same city if there is one, else the latest in the country. */
+const pickRecent = (list: RecentHotel[], city?: string | null): RecentHotel | undefined => {
+  const c = (city ?? "").trim().toLowerCase();
+  return (c && list.find((h) => (h.city ?? "").trim().toLowerCase() === c)) || list[0];
+};
+/** Puts a hotel (name + address) on a visit that has none yet; its dates follow the visit when saved. */
+function withHotel<V extends { hotels?: HotelRow[] }>(v: V, h: RecentHotel | undefined): V {
+  if (!h) return v;
+  return { ...v, hotels: [{ ...emptyHotel(), name: h.name, address: h.address ?? "" }] };
+}
 type CountryBlock = {
   key: number;
   countryCode: string;
@@ -179,7 +191,14 @@ function collectTrips(blocks: CountryBlock[]): { trips: ImportTrip[] } | { error
           hotels:
             v.hotels === undefined || (b.schengen && i > 0)
               ? undefined
-              : hotels.map((h) => ({ stayId: h.stayId ?? null, name: h.name.trim(), address: h.address.trim() || null, checkIn: h.checkIn || null, checkOut: h.checkOut || null })),
+              : hotels.map((h) => ({
+                  stayId: h.stayId ?? null,
+                  name: h.name.trim(),
+                  address: h.address.trim() || null,
+                  // One hotel with no dates typed: the whole visit (as when it was filled in for you).
+                  checkIn: h.checkIn || (hotels.length === 1 ? v.departureDate : "") || null,
+                  checkOut: h.checkOut || (hotels.length === 1 ? v.returnDate : "") || null,
+                })),
         });
       }
     }
@@ -241,6 +260,19 @@ export function RecordForm({
   const [blocks, setBlocks] = useState<CountryBlock[]>(() => toBlocks(initialTrips ?? [], stays));
   // Hotels already saved in the record, per country (suggestions for the Hotel / Airbnb field).
   const [savedHotels, setSavedHotels] = useState<Record<string, { name: string; address: string | null }[]>>({});
+  const [recentHotels, setRecentHotels] = useState<Record<string, RecentHotel[]>>({});
+  /** A new visit for a country block, starting with the hotel used last time in that country (same city first). */
+  const newVisitFor = (b: CountryBlock): Visit => {
+    const typed = [...b.visits]
+      .filter((v) => (v.hotels ?? []).some((h) => h.name.trim()))
+      .sort((a, c) => (c.departureDate || "").localeCompare(a.departureDate || ""))
+      .map((v) => {
+        const h = (v.hotels ?? []).filter((x) => x.name.trim()).at(-1)!;
+        return { name: h.name.trim(), address: h.address.trim() || null, city: v.city || b.city || null };
+      });
+    const last = pickRecent([...typed, ...(recentHotels[b.countryCode] ?? [])], b.city);
+    return withHotel(emptyVisit(), last);
+  };
   const countriesKey = [...new Set(blocks.map((b) => b.countryCode).filter(Boolean))].sort().join(",");
   // The record being edited: the Update page (updateId) or the user's own page (target).
   const recordId = updateId ?? (/^[0-9a-f-]{36}$/i.test(target) ? target : null);
@@ -250,7 +282,20 @@ export function RecordForm({
       if (savedHotels[code]) continue;
       fetch(`/api/profiles/${recordId}/hotels?country=${code}`)
         .then((r) => (r.ok ? r.json() : { hotels: [] }))
-        .then((d: { hotels?: { name: string; address: string | null }[] }) => setSavedHotels((m) => ({ ...m, [code]: d.hotels ?? [] })))
+        .then((d: { hotels?: { name: string; address: string | null }[]; recent?: RecentHotel[] }) => {
+          setSavedHotels((m) => ({ ...m, [code]: d.hotels ?? [] }));
+          setRecentHotels((m) => ({ ...m, [code]: d.recent ?? [] }));
+          // New visits to this country with no hotel yet: fill in the last place stayed there.
+          const recent = d.recent ?? [];
+          if (recent.length)
+            setBlocks((list) =>
+              list.map((b) =>
+                b.countryCode !== code
+                  ? b
+                  : { ...b, visits: b.visits.map((v) => (v.id || v.ids || (v.hotels ?? []).some((h) => h.name.trim()) ? v : withHotel(v, pickRecent(recent, v.city || b.city)))) },
+              ),
+            );
+        })
         .catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -597,7 +642,7 @@ export function RecordForm({
                         aria-label="Add a visit"
                         title="Add a visit"
                         disabled={b.visits.length >= 50}
-                        onClick={() => setBlock(b.key, { visits: [...b.visits, emptyVisit()] })}
+                        onClick={() => setBlock(b.key, { visits: [...b.visits, newVisitFor(b)] })}
                         className="grid size-9 place-items-center rounded-full bg-gold text-lg font-bold text-navy hover:brightness-105 disabled:opacity-30"
                       >
                         +
@@ -816,7 +861,7 @@ export function RecordForm({
                     );
                   })}
                 </div>
-                <button type="button" onClick={() => setBlock(b.key, { visits: [...b.visits, emptyVisit()] })} className="mt-3 text-sm font-semibold text-navy-2 hover:underline">
+                <button type="button" onClick={() => setBlock(b.key, { visits: [...b.visits, newVisitFor(b)] })} className="mt-3 text-sm font-semibold text-navy-2 hover:underline">
                   + Add another visit to {b.countryCode ? "this country" : "this country"}
                 </button>
               </div>

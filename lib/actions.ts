@@ -627,6 +627,39 @@ export async function readDocument(_: ExtractState, form: FormData): Promise<Ext
   }
 }
 
+/** True when the AI reader is set up on this server (ANTHROPIC_API_KEY). */
+export async function aiReaderReady(): Promise<boolean> {
+  await requireAuth();
+  return !!process.env.ANTHROPIC_API_KEY;
+}
+
+/**
+ * Reads a document sent as page images (made small in the browser, so any size of file works on the
+ * live server). Returns { ai: false } when the AI reader isn't set up, so the browser reads it for free.
+ */
+export async function readDocumentPages(form: FormData): Promise<ExtractState | { ai: false }> {
+  await requireAuth();
+  if (!process.env.ANTHROPIC_API_KEY) return { ai: false };
+  const files = form.getAll("page").filter((f): f is File => f instanceof File && f.size > 0);
+  if (!files.length) return { error: "Choose a PDF or photo to upload." };
+  if (files.length > 12 || files.some((f) => !ALLOWED_DOC_TYPES.includes(f.type)) || files.reduce((n, f) => n + f.size, 0) > MAX_DOC_BYTES) {
+    return { error: "This document is too big to read in one go. Upload the pages with the details (up to 12)." };
+  }
+  try {
+    const { extractFromPages } = await import("./extract");
+    const pages = await Promise.all(files.map(async (f) => ({ bytes: Buffer.from(await f.arrayBuffer()), mediaType: f.type })));
+    const data = await extractFromPages(pages);
+    const trips = data.trips.map((t) => ({ ...t, countryCode: t.countryCode.toUpperCase() }));
+    return { ok: true, profile: data.profile, trips, issues: [...data.issues, ...scanChecks(data.profile, trips)] };
+  } catch (error) {
+    console.error("Document reading (pages) failed:", error);
+    const msg = error instanceof Error ? error.message : "";
+    if (msg === "AI_KEY_INVALID") return { error: "The AI reader key on the server is not valid. The site owner needs to check ANTHROPIC_API_KEY in Vercel." };
+    if (msg === "AI_BUSY") return { error: "The AI reader is busy right now. Please wait a minute and press Read again." };
+    return { error: "Could not read this document. Try a clearer photo (flat, bright, whole page), or type the details below." };
+  }
+}
+
 function cleanTrip(t: ImportTrip): { error: string } | { values: ImportTrip } {
   const countryCode = String(t.countryCode ?? "").toUpperCase();
   const dep = String(t.departureDate ?? "");
