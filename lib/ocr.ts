@@ -41,6 +41,12 @@ async function toCanvas(image: Blob, turns: number): Promise<HTMLCanvasElement> 
   return c;
 }
 
+/** Rejects after `ms` (the reader is stuck, usually a failed download on a bad connection). */
+const timeout = (ms: number) => new Promise<never>((_, reject) => setTimeout(() => reject(new Error("OCR_TIMEOUT")), ms));
+
+/** True when reading stopped because the reader couldn't load or got stuck (not because the page was unclear). */
+export const isOcrStuck = (e: unknown) => e instanceof Error && /^OCR_(TIMEOUT|FAILED)/.test(e.message);
+
 /** How well a page was read: the reader's confidence, held down when it found almost no words. */
 const quality = (d: { confidence: number; text: string }) =>
   d.confidence * Math.min(1, (d.text.match(/[A-Za-z0-9]{3,}/g)?.length ?? 0) / 25);
@@ -53,7 +59,15 @@ const quality = (d: { confidence: number; text: string }) =>
 export async function ocrImages(images: Blob[], onProgress?: (message: string) => void): Promise<string[]> {
   const { createWorker } = await import("tesseract.js");
   onProgress?.("Loading the text reader (first time only)…");
-  const worker = await createWorker("eng");
+  // The reader downloads its files the first time. On a bad connection that download can fail without
+  // an error, and the page would wait for ever: give up after a while with a clear message instead.
+  let failed: (e: Error) => void = () => {};
+  const failure = new Promise<never>((_, reject) => (failed = reject));
+  const worker = await Promise.race([
+    createWorker("eng", undefined, { errorHandler: (e: unknown) => failed(new Error(`OCR_FAILED: ${String(e)}`)) }),
+    failure,
+    timeout(90_000),
+  ]);
   try {
     const out: string[] = [];
     for (let i = 0; i < images.length; i++) {
@@ -64,7 +78,7 @@ export async function ocrImages(images: Blob[], onProgress?: (message: string) =
         if (turns) onProgress?.(`Reading ${page} (turning it, the photo may be sideways)…`);
         const source = await toCanvas(images[i], turns).catch(() => (turns ? null : images[i]));
         if (!source) break;
-        const { data } = await worker.recognize(source);
+        const { data } = await Promise.race([worker.recognize(source), failure, timeout(120_000)]);
         const q = quality(data);
         if (!best || q > best.q) best = { text: data.text, q };
         if (q >= 70) break; // read well: no need to turn it
@@ -73,6 +87,6 @@ export async function ocrImages(images: Blob[], onProgress?: (message: string) =
     }
     return out;
   } finally {
-    await worker.terminate();
+    void worker.terminate().catch(() => {}); // not awaited: a stuck reader must not hold the page
   }
 }

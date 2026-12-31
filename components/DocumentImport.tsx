@@ -129,7 +129,12 @@ export function DocumentImport({
         });
       } catch (error) {
         console.error(error);
-        setStatus({ error: "Reading stopped because of a connection problem. Please press Read again, or type the details below." });
+        const { isOcrStuck } = await import("@/lib/ocr");
+        setStatus({
+          error: isOcrStuck(error)
+            ? "The photo reader couldn't load (the internet connection may be slow). Check the connection and press Read document again, or type the details below."
+            : "Reading stopped because of a connection problem. Please press Read again, or type the details below.",
+        });
       }
     });
   }

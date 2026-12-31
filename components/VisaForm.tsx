@@ -3,7 +3,7 @@
 import { DateInput } from "./DateInput";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { readVisaDocument, readVisaPageText, saveVisa, uploadVisaDocumentPart, type VisaSaveState } from "@/lib/visa-actions";
-import { fileToImages, ocrImages, pdfText } from "@/lib/ocr";
+import { fileToImages, isOcrStuck, ocrImages, pdfText } from "@/lib/ocr";
 import type { VisaDetails } from "@/lib/visa-reader";
 import type { Visa } from "@/lib/data";
 import { CountrySelect } from "./CountrySelect";
@@ -286,12 +286,17 @@ export function VisaForm({
           } else if (pages.length && pages.every(isKnown)) {
             return setReadMsg({ error: "Every visa in this document is already in your record. Choose another visa page, or type the details below." });
           }
-        } catch {
-          /* fall through to the message below */
+        } catch (error) {
+          // The free reader couldn't load (weak internet): say so, not "couldn't find visa details".
+          if (isOcrStuck(error)) {
+            return setReadMsg({
+              error: "The photo reader couldn't load (the internet connection may be slow). Check the connection and press ↻ Read details again, or type the details below.",
+            });
+          }
         }
       }
       if (!d || !Object.values(d).some((v) => v !== null)) {
-        return setReadMsg({ error: "Couldn't find visa details in this document, even by reading the scan. It is attached, so type the details below and save." });
+        return setReadMsg({ error: "Couldn't read the visa details from this file. For a photo: lay the passport flat, use good light, take it from straight above and make sure the whole visa is sharp, then press ↻ Read details again. The file is attached, so you can also type the details below and save." });
       }
       // Passport read from the document: never the visa number; use the matching passport from your list.
       // A number that isn't one of your passports is the visa number (when none was read), not a passport.
